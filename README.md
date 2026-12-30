@@ -22,6 +22,7 @@ den remove agents    # remove one
 
 | Name | What it does |
 |---|---|
+| `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents` or `~/.pi/agent/agents`. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
 | `meter` | A widget that shows how full the context window is. |
 | `redact` | Masks secrets in tool output before the model, the session file and the screen get them. |

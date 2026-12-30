@@ -1,0 +1,16 @@
+{
+  "name": "agents",
+  "version": "1.0.0",
+  "description": "Tool: delegates a task to a subagent, a den of its own; /agents lists them",
+  "capabilities": ["env", "fs", "proc", "prompt"],
+  "settings": {
+    "parallel": {
+      "type": "number",
+      "label": "Agents at once",
+      "default": 4,
+      "min": 1,
+      "max": 16,
+      "description": "How many subagents may run at the same time"
+    }
+  }
+}
