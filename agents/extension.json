@@ -1,6 +1,6 @@
 {
   "name": "agents",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Tool: delegates a task to a subagent, a den of its own; /agents lists them",
   "capabilities": ["env", "fs", "proc", "prompt"],
   "settings": {

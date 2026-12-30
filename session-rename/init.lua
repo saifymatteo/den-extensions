@@ -30,7 +30,7 @@ den.on("session_start", function(event)
 end)
 
 local function argv(prompt)
-  local args = { "--data-dir", data_dir, "--session-dir", paths.join(data_dir, "session-rename"), "--cwd", den.cwd(),
+  local args = { "--data-dir", data_dir, "--session-dir", paths.join(data_dir, "sessions", "session-rename"), "--cwd", den.cwd(),
     "--tools", "", "--level", den.setting("level") }
   local function flag(name, value)
     if value then args[#args + 1], args[#args + 2] = name, value end
