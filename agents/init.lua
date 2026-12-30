@@ -97,7 +97,7 @@ end
 local function seconds(run) return ((run.ended or den.now()) - run.started) // 1000 end
 
 local function argv(agent, task)
-  local args = { "--data-dir", data_dir, "--session-dir", join(data_dir, "agents"), "--cwd", den.cwd(),
+  local args = { "--data-dir", data_dir, "--session-dir", join(data_dir, "sessions", "agents"), "--cwd", den.cwd(),
     "--disable", "agents" }
   local function flag(name, value)
     if value then args[#args + 1], args[#args + 2] = name, value end

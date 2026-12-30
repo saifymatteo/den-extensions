@@ -90,7 +90,8 @@ void main() {
     expect(_flag(args, '--level'), 'low');
     expect(_flag(args, '--tools'), 'read,bash,search');
     expect(_flag(args, '--disable'), 'agents');
-    expect(_flag(args, '--session-dir'), endsWith('agents'));
+    // Apart from the agent files of the user, and from the sessions that den continues.
+    expect(_flag(args, '--session-dir'), endsWith(['sessions', 'agents'].join(Platform.pathSeparator)));
     expect(_flag(args, '--print'), '\nYou are a scout.\n\n\n# Your task\n\nWhere is X?');
   });
 
@@ -198,7 +199,8 @@ void main() {
     ]);
     // The later --data-dir and --cwd of the args win.
     expect(await h.cli(args), (0, 'Hi.\n', ''));
-    final log = Directory('${h.dataDir}/agents/sessions').listSync().single as File;
+    // An older den puts a directory `sessions` of its own in between.
+    final log = Directory('${h.dataDir}/sessions/agents').listSync(recursive: true).whereType<File>().single;
     expect(log.readAsStringSync(), contains(jsonEncode('- one\n--two')));
   });
 }
