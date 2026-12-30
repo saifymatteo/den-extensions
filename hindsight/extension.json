@@ -1,0 +1,1 @@
+{"name": "hindsight", "version": "1.0.0", "description": "Memory across sessions, from a Hindsight server", "capabilities": ["env", "fs", "http", "proc"]}
