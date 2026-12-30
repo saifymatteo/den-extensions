@@ -59,7 +59,9 @@ void main() {
     await named;
 
     // The later --data-dir and --cwd of the args win. den stops on a --disable of an extension that it does not know.
-    expect(await h.cli(_calls(h).single), (0, 'Ok.\n', ''));
+    // stderr can have a notice of den; the extension reads it only after a failure.
+    final (code, out, err) = await h.cli(_calls(h).single);
+    expect((code, out), (0, 'Ok.\n'), reason: err);
   });
 
   test('without a chosen model it takes the one of the session', () async {

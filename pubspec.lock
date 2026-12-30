@@ -125,8 +125,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "."
-      ref: "652a0290c4db3555920d05b6cf4705de9616f815"
-      resolved-ref: "652a0290c4db3555920d05b6cf4705de9616f815"
+      ref: "0c17bfbfae3fd4aeae88b3254be0bd83b51da76d"
+      resolved-ref: "0c17bfbfae3fd4aeae88b3254be0bd83b51da76d"
       url: "https://github.com/saifymatteo/den.git"
     source: git
     version: "0.0.0"
