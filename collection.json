@@ -1,5 +1,6 @@
 {
   "extensions": [
+    "changes",
     "meter",
     "redact",
     "web"

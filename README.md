@@ -22,6 +22,7 @@ den remove agents    # remove one
 
 | Name | What it does |
 |---|---|
+| `changes` | A widget with the uncommitted changes of the git repository. |
 | `meter` | A widget that shows how full the context window is. |
 | `redact` | Masks secrets in tool output before the model, the session file and the screen get them. |
 | `web` | The tools `fetch` and `search`. Choose the service in `/settings` and enter its key there. |
