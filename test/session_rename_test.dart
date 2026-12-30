@@ -47,7 +47,7 @@ void main() {
     expect(_flag(args, '--model'), 'claude-haiku-5-5');
     expect(_flag(args, '--level'), 'low');
     expect(_flag(args, '--tools'), '');
-    expect(_flag(args, '--session-dir'), endsWith('session-rename'));
+    expect(_flag(args, '--session-dir'), endsWith(['sessions', 'session-rename'].join(Platform.pathSeparator)));
     expect(_flag(args, '--print'), endsWith('<message>\nfix the footer\n</message>'));
   });
 

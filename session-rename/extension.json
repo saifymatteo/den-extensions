@@ -1,6 +1,6 @@
 {
   "name": "session-rename",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Names a session from its first prompt; a name from /name always stays",
   "capabilities": ["env", "proc"],
   "settings": {
