@@ -22,6 +22,7 @@ den remove agents    # remove one
 
 | Name | What it does |
 |---|---|
+| `redact` | Masks secrets in tool output before the model, the session file and the screen get them. |
 | `web` | The tools `fetch` and `search`. Choose the service in `/settings` and enter its key there. |
 
 Older versions of den had these extensions built in. Your options and keys stay, because den keeps them by the name of the extension.
