@@ -13,14 +13,14 @@ Map<String, Object?> _call(String id, Map<String, Object?> input) => {
   ],
 };
 
-/// A den whose subagents are fakes, with pi's agent files [agents] by name.
+/// A den whose subagents are fakes, with the agent files [agents] by name.
 Harness _harness([Map<String, String> agents = const {}]) {
   final h = Harness.create('agents');
   final exe = '${h.root.path}/den${Platform.isWindows ? '.exe' : ''}';
   File(_fakeExe).copySync(exe);
   h.vars.addAll({'HOME': '${h.root.path}/home', 'DEN_BIN': exe});
   for (final MapEntry(key: name, value: text) in agents.entries) {
-    File('${h.root.path}/home/.pi/agent/agents/$name.md')
+    File('${h.root.path}/home/.den/agents/$name.md')
       ..createSync(recursive: true)
       ..writeAsStringSync(text);
   }
@@ -45,7 +45,7 @@ const _scout = '''
 ---
 name: scout
 description: "Looks things up."
-tools: read, grep, find, search
+tools: read, bash, search
 model: claude-code/claude-sonnet-5-6
 thinking: low
 ---
@@ -105,6 +105,21 @@ void main() {
     final (code, _, err) = await h.cli(['--provider', 'echo', '-p', 'go']);
     expect(code, 0, reason: err);
     expect(_flag(_calls(h).single, '--tools'), 'read,my-tool');
+  });
+
+  test('the agents of pi do not count', () async {
+    final h = _harness();
+    final pi = '${h.root.path}/home/.pi/agent';
+    h.vars['PI_CODING_AGENT_DIR'] = pi;
+    File('$pi/agents/scout.md')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(_scout);
+    h.script([
+      _call('d1', {'agent': 'scout', 'task': 'x'}),
+      {'text': 'Ok.'},
+    ]);
+    await h.cli(['--provider', 'echo', '-p', 'go']);
+    expect(_data(h, 'tool_result').single['content'], 'delegate: agent must be one of worker');
   });
 
   test('without agent files there is a worker, which takes the model of the session', () async {

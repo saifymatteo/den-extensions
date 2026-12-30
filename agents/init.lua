@@ -1,9 +1,9 @@
 -- `agents`: the `delegate` tool runs a subagent as a den process of its own,
 -- `den -p`, with its own context (den's docs/adr/0011-subagents.md). In the TUI the call returns at once, and a prompt
 -- brings the report; a headless run waits for it.
--- An agent is <place>/<name>.md: frontmatter (name, description, tools, model, thinking), then its
--- instructions. Places, the first agent of a name wins: ~/.den/agents (the data dir), agents in pi's
--- agent directory. The files are read once per load; /reload reads them again.
+-- An agent is <name>.md: frontmatter (name, description, tools, model, thinking), then its
+-- instructions. The place is ~/.den/agents (den's docs/adr/0023-no-files-of-other-harnesses.md). The files are
+-- read once per load; /reload reads them again.
 -- $DEN_BIN replaces the den binary.
 
 local paths = require("den.paths")
@@ -13,19 +13,14 @@ local join = paths.join
 local max_report = 50 * 1024
 
 local levels = { off = true, minimal = true, low = true, medium = true, high = true, xhigh = true }
--- Tools of pi that den has not.
-local instead = { grep = "bash", find = "bash", ls = "bash" }
 
 ---------------------------------------------------------------- agent files
 
 -- The `tools` field, "read, bash" or a list with "- read" lines, as den names: no field, no limit.
 local function tool_names(field)
   if not field then return nil end
-  local names, seen = {}, {}
-  for name in field:gmatch("[%w_][%w_%-]*") do
-    name = instead[name] or name
-    if not seen[name] then names[#names + 1], seen[name] = name, true end
-  end
+  local names = {}
+  for name in field:gmatch("[%w_][%w_%-]*") do names[#names + 1] = name end
   return table.concat(names, ",")
 end
 
@@ -52,9 +47,8 @@ local function load_place(dir)
   end
 end
 
-local own_dir, pi_dir = paths.den(), paths.pi()
-if own_dir then load_place(join(own_dir, "agents")) end
-if pi_dir then load_place(join(pi_dir, "agents")) end
+local den_dir = paths.den()
+if den_dir then load_place(join(den_dir, "agents")) end
 add({ name = "worker", description = "Does any self-contained task, with every tool.", instructions = "" })
 table.sort(agents, function(a, b) return a.name < b.name end)
 
