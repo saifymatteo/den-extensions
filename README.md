@@ -24,6 +24,7 @@ den remove agents    # remove one
 |---|---|
 | `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents` or `~/.pi/agent/agents`. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
+| `herdr` | Shows the state of den in [herdr](https://herdr.dev), and reopens the session there and in the Herdr GUI. |
 | `meter` | A widget that shows how full the context window is. |
 | `redact` | Masks secrets in tool output before the model, the session file and the screen get them. |
 | `session-rename` | Names a session from its first prompt. Choose a small, fast model for it in `/settings`. That model gets the prompt. |
