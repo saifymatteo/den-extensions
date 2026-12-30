@@ -8,10 +8,13 @@ import 'package:test/test.dart';
 import 'support/fake_http.dart';
 import 'support/harness.dart';
 
-/// A provider that answers with the system prompt it received.
-const _systemMirror = r'''
-  den.provider({ name = "system", context_window = 1000000, stream = function(request, emit)
-    emit({ type = "text", text = request.system })
+/// A provider that answers with the text blocks of the last user message: the prompt, then what extensions added.
+const _promptMirror = r'''
+  den.provider({ name = "mirror", context_window = 1000000, stream = function(request, emit)
+    assert(not request.system:find("hindsight", 1, true), "memory is in the system prompt")
+    local texts = {}
+    for _, block in ipairs(request.messages[#request.messages].content) do texts[#texts + 1] = block.text end
+    emit({ type = "text", text = table.concat(texts, "\n\n") })
   end })
 ''';
 
@@ -68,44 +71,41 @@ void main() {
   };
 
   Future<List<Map<String, dynamic>>> turns(Harness h, Map<String, String> env, List<String> prompts) async {
-    final core = await h.core(extensions: [h.extension('system', _systemMirror)], provider: 'system', env: env);
-    final systems = <Map<String, dynamic>>[];
+    final core = await h.core(extensions: [h.extension('mirror', _promptMirror)], provider: 'mirror', env: env);
+    final replies = <Map<String, dynamic>>[];
     for (final p in prompts) {
-      systems.add((await prompt(core, p)).last);
+      replies.add((await prompt(core, p)).last);
     }
-    return systems;
+    return replies;
   }
 
-  test(
-    'pages mode: turn 1 searches, reads the roster and injects; later turns make no call and keep the bytes',
-    () async {
-      final server = await FakeHttp.start(pagesRoutes());
-      final h = Harness.create('hindsight');
-      final env = hindsightHome(h, selfHosted(server, {'autoInject': 'pages', 'pageRefreshEveryTurns': 0}));
+  test('pages mode: turn 1 searches, reads the roster and injects; later turns make no call and add nothing', () async {
+    final server = await FakeHttp.start(pagesRoutes());
+    final h = Harness.create('hindsight');
+    final env = hindsightHome(h, selfHosted(server, {'autoInject': 'pages', 'pageRefreshEveryTurns': 0}));
 
-      final seen = await turns(h, env, ['how are tests written?', 'and again', 'third']);
+    final seen = await turns(h, env, ['how are tests written?', 'and again', 'third']);
 
-      final paths = server.received.map((r) => Uri.parse(r.path).path).where((p) => !p.endsWith('/documents')).toList();
-      expect(paths, ['$_bankPath/pages/search', '$_bankPath/pages/tree']);
-      final search = server.received.firstWhere((r) => r.path.contains('/pages/search'));
-      expect(search.method, 'GET');
-      expect(search.headers['authorization'], 'Bearer secret-token');
-      expect(Uri.parse(search.path).queryParameters, {'q': 'how are tests written?', 'limit': '10'});
-      final system = seen.first['text'] as String;
-      expect(system, contains('<hindsight_pages>'));
-      expect(system, contains('2 pages cover this project'));
-      expect(system, contains('<hindsight_memory>'));
-      expect(
-        system,
-        contains(
-          '(These pages matched the goal by search. Read one with hindsight_read_page(<id>) if it looks relevant.)',
-        ),
-      );
-      expect(system, contains('- Conventions (kp-1): Tests use fake servers.\n- Empty (kp-2)\n</hindsight_memory>'));
-      expect(seen[1]['text'], system);
-      expect(seen[2]['text'], system);
-    },
-  );
+    final paths = server.received.map((r) => Uri.parse(r.path).path).where((p) => !p.endsWith('/documents')).toList();
+    expect(paths, ['$_bankPath/pages/search', '$_bankPath/pages/tree']);
+    final search = server.received.firstWhere((r) => r.path.contains('/pages/search'));
+    expect(search.method, 'GET');
+    expect(search.headers['authorization'], 'Bearer secret-token');
+    expect(Uri.parse(search.path).queryParameters, {'q': 'how are tests written?', 'limit': '10'});
+    final system = seen.first['text'] as String;
+    expect(system, contains('<hindsight_pages>'));
+    expect(system, contains('2 pages cover this project'));
+    expect(system, contains('<hindsight_memory>'));
+    expect(
+      system,
+      contains(
+        '(These pages matched the goal by search. Read one with hindsight_read_page(<id>) if it looks relevant.)',
+      ),
+    );
+    expect(system, contains('- Conventions (kp-1): Tests use fake servers.\n- Empty (kp-2)\n</hindsight_memory>'));
+    expect(system, startsWith('how are tests written?\n\n'));
+    expect([seen[1]['text'], seen[2]['text']], ['and again', 'third']);
+  });
 
   test('the roster refreshes at the cadence: a tree call and the short line, nothing else', () async {
     final server = await FakeHttp.start(pagesRoutes());
@@ -119,7 +119,7 @@ void main() {
         .where((p) => !p.endsWith('/memories') && !p.endsWith('/documents'))
         .toList();
     expect(paths, ['$_bankPath/pages/search', '$_bankPath/pages/tree', '$_bankPath/pages/tree']);
-    expect(seen[1]['text'], seen[0]['text']);
+    expect(seen[1]['text'], 'two');
     expect(seen[0]['text'], isNot(contains('<hindsight_page_refresh>')));
     expect(
       seen[2]['text'],
@@ -127,7 +127,7 @@ void main() {
         '<hindsight_page_refresh>\n2 Hindsight pages cover this project: search them (hindsight_search_pages) before bugs, tests, new work and commits, and credit any hit you use.\n</hindsight_page_refresh>',
       ),
     );
-    expect(seen[3]['text'], seen[2]['text']);
+    expect(seen[3]['text'], 'four');
   });
 
   test('retry rule: an error is tried 2 times in all, then the call stops', () async {
@@ -154,11 +154,13 @@ void main() {
     final seen = await turns(h, env, ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
 
     expect(server.received.where((r) => r.path.contains('/pages/search')), hasLength(5));
-    expect(seen.last['text'], contains('No pages yet'));
-    expect(seen.last['text'], isNot(contains('<hindsight_memory>')));
+    expect(seen.first['text'], contains('No pages yet'));
+    for (final reply in seen) {
+      expect(reply['text'], isNot(contains('<hindsight_memory>')));
+    }
   });
 
-  test('recall mode: one recall call, observation lines, then the same bytes', () async {
+  test('recall mode: one recall call, observation lines, then nothing more', () async {
     final server = await FakeHttp.start({
       '$_bankPath/memories/recall': answer({
         'results': [
@@ -176,7 +178,7 @@ void main() {
     final system = seen.first['text'] as String;
     expect(system, contains('(These memories were recalled from the bank for the goal, unsynthesized.)'));
     expect(system, contains('- den uses Lua extensions.\n- Tests use fake servers. (sources: 2)\n</hindsight_memory>'));
-    expect(seen[1]['text'], system);
+    expect(seen[1]['text'], 'again');
     final recalls = server.received.where((r) => r.path.endsWith('/memories/recall')).toList();
     expect(recalls, hasLength(1));
     expect(jsonDecode(recalls.single.body), containsPair('query', 'how are tests written?'));
@@ -195,7 +197,7 @@ void main() {
       seen.first['text'],
       contains("(Hindsight's synthesis was unavailable this turn; these pages matched the goal by search."),
     );
-    expect(seen[1]['text'], seen.first['text']);
+    expect(seen[1]['text'], 'and?');
   });
 
   test('den -p prints a failed recall to stderr', () async {
@@ -326,6 +328,8 @@ void main() {
     final item = ((jsonDecode(retain.body) as Map)['items'] as List).single as Map;
     expect(item['document_id'], 'conversation:$id');
     expect(item['content'], allOf(contains('first question'), contains('First answer.'), contains('second question')));
+    // What memory told the model is in the history too, but memory must not learn from itself.
+    expect(item['content'], isNot(contains('<hindsight_')));
   });
 
   test('the hindsight_reflect tool returns the server text as the tool result', () async {
@@ -622,7 +626,7 @@ void main() {
     final server = await FakeHttp.start(pagesRoutes());
     final h = Harness.create('hindsight');
     final env = hindsightHome(h, selfHosted(server, {'autoInject': 'pages', 'pageRefreshEveryTurns': 0}));
-    final core = await h.core(extensions: [h.extension('system', _systemMirror)], provider: 'system', env: env);
+    final core = await h.core(extensions: [h.extension('mirror', _promptMirror)], provider: 'mirror', env: env);
     await prompt(core, 'one');
     await prompt(core, 'two');
     expect(server.received.where((r) => r.path.contains('/pages/search')), hasLength(1));
@@ -740,27 +744,88 @@ void main() {
     });
   });
 
-  test('a reload and a fork keep the recalled text; /new recalls again', () async {
+  Future<void> run(Core core, Map<String, Object?> message) async {
+    final done = core.messages.firstWhere((m) => m['type'] == 'command_end');
+    core.send(message);
+    await done;
+  }
+
+  test(
+    'memory comes once: not again after a reload, a fork or a restart; again after /new and before its turn',
+    () async {
+      final server = await FakeHttp.start(pagesRoutes());
+      final h = Harness.create('hindsight');
+      final env = hindsightHome(h, selfHosted(server, {'autoInject': 'pages'}));
+      final mirror = h.extension('mirror', _promptMirror);
+      var core = await h.core(extensions: [mirror], provider: 'mirror', env: env);
+      Iterable<String> calls() => server.received.map((r) => r.path).where((p) => p.contains('/pages/'));
+      Future<Object?> ask(String text) async => (await prompt(core, text)).last['text'];
+
+      expect(await ask('how are tests written?'), allOf(contains('<hindsight_pages>'), contains('<hindsight_memory>')));
+      final before = calls().length;
+      for (final name in ['reload', 'fork']) {
+        await run(core, {'type': 'command', 'name': name});
+        expect(await ask('and again'), 'and again', reason: name);
+      }
+      final id = core.log.sessionId;
+      await core.close();
+      core = await h.core(extensions: [mirror], provider: 'mirror', env: env, resume: id);
+      expect(await ask('back'), 'back');
+      expect(calls(), hasLength(before));
+
+      final first = core.log.entries.firstWhere((e) => e['type'] == 'user')['id'];
+      await run(core, {'type': 'tree', 'go': first});
+      expect(await ask('another way'), contains('<hindsight_memory>'));
+      await run(core, {'type': 'command', 'name': 'new'});
+      expect(await ask('and now'), contains('<hindsight_memory>'));
+    },
+  );
+
+  test('the reminder of the pages comes once while their number stays, with a cadence of one turn', () async {
     final server = await FakeHttp.start(pagesRoutes());
     final h = Harness.create('hindsight');
-    final env = hindsightHome(h, selfHosted(server, {'autoInject': 'pages', 'pageRefreshEveryTurns': 0}));
-    final core = await h.core(extensions: [h.extension('system', _systemMirror)], provider: 'system', env: env);
-    Future<void> run(String name) async {
-      final done = core.messages.firstWhere((m) => m['type'] == 'command_end');
-      core.send({'type': 'command', 'name': name});
-      await done;
-    }
 
-    int searches() => server.received.where((r) => r.path.contains('/pages/search')).length;
-    final first = (await prompt(core, 'how are tests written?')).last['text'];
-    for (final name in ['reload', 'fork']) {
-      await run(name);
-      expect((await prompt(core, 'and again')).last['text'], first, reason: name);
-    }
-    expect(searches(), 1);
-    await run('new');
-    await prompt(core, 'and now');
-    expect(searches(), 2);
+    final seen = await turns(h, hindsightHome(h, selfHosted(server, {'autoInject': 'pages'})), ['a', 'b', 'c']);
+
+    expect(seen[1]['text'], startsWith('b\n\n<hindsight_page_refresh>\n2 Hindsight pages cover'));
+    expect(seen[2]['text'], 'c');
+  });
+
+  test('a session of hindsight 1.0.0 opens: its records do nothing, and memory comes as a message', () async {
+    final server = await FakeHttp.start(pagesRoutes());
+    final h = Harness.create('hindsight');
+    const id = '2026-12-29T00-00-00-000Z-old';
+    final entries = [
+      ('session_start', {'cwd': h.workDir, 'provider': 'mirror'}),
+      ('user', {'text': 'old question'}),
+      (
+        'record',
+        {
+          'extension': 'hindsight',
+          'data': {'bank': 'coding-agent::myproj', 'turns': 1, 'answer': 'old memory', 'memory': 'old memory'},
+        },
+      ),
+      ('assistant', {'text': 'Old answer.'}),
+    ];
+    File('${h.dataDir}/sessions/$id.jsonl')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        [
+          for (final (i, (type, data)) in entries.indexed)
+            '${jsonEncode({'id': 'e$i', 'parent': i == 0 ? null : 'e${i - 1}', 'type': type, 'data': data})}\n',
+        ].join(),
+      );
+    final core = await h.core(
+      extensions: [h.extension('mirror', _promptMirror)],
+      provider: 'mirror',
+      env: hindsightHome(h, selfHosted(server, {'autoInject': 'pages'})),
+      resume: id,
+    );
+
+    final reply = (await prompt(core, 'new question')).last['text'];
+
+    expect(reply, allOf(contains('<hindsight_pages>'), contains('<hindsight_memory>')));
+    expect(reply, isNot(contains('old memory')));
   });
 
   test('/new keeps the tools and the chip, with no error', () async {

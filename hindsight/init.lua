@@ -1,8 +1,8 @@
 -- `hindsight`: memory over the Hindsight HTTP API.
 -- Reads ~/.hindsight/coding-agent.json (or $HINDSIGHT_CONFIG), the config of
 -- the Hindsight coding-agent client, so den uses the same server, token and bank.
--- - before_turn: autoInject (pages, recall, reflect, none) once per session, plus the page
---   roster on a cadence. The returned text is byte-stable across turns (see `inject_text`).
+-- - before_turn: the guide, autoInject (pages, recall, reflect, none) once per session, and the page
+--   roster on a cadence. Each is a message at the turn where it is new, never the system prompt.
 -- - stop: retain the session as one JSONL document (document_id = conversation:<session id>).
 -- - tools hindsight_search_pages, hindsight_list_pages, hindsight_read_page, hindsight_reflect,
 --   and (unless writeTools is false) hindsight_capture_initiative, hindsight_ingest_document.
@@ -262,26 +262,6 @@ local register_tools
 -- /new and /resume fire session_start again; the tools stay registered.
 local registered = false
 
--- What memory put into the system prompt. A session that opens again goes on with it: a new recall would
--- change the prompt, and the provider would have to cache the whole context again.
-local INJECTED = { "turns", "attempts", "answer", "injected_at", "pages", "pages_at", "preamble", "memory", "refresh",
-  "deferred", "recalled" }
-
-local function compose()
-  local parts = {}
-  for _, key in ipairs({ "preamble", "memory", "refresh" }) do
-    if session[key] then parts[#parts + 1] = session[key] end
-  end
-  if #parts == 0 then return nil end
-  return table.concat(parts, "\n\n")
-end
-
-local function record_injected()
-  local data = { bank = session.bank }
-  for _, key in ipairs(INJECTED) do data[key] = session[key] end
-  den.record(data)
-end
-
 den.on("session_start", function(event)
   config = read_config()
   session = {}
@@ -307,11 +287,6 @@ den.on("session_start", function(event)
   session.bank = bank_id(event.cwd)
   session.turns = 0
   session.attempts = 0
-  local before = event.records and event.records[#event.records]
-  if before and before.bank == session.bank and before.turns then
-    for _, key in ipairs(INJECTED) do session[key] = before[key] end
-    session.recorded = compose()
-  end
   if not registered then register_tools() end
   registered = true
   status()
@@ -460,7 +435,7 @@ den.command("hindsight", function(args)
   local function add(label, value) lines[#lines + 1] = label .. ": " .. value end
   if last_problem then add("problem", last_problem) end
   add("recall", session.recalled and (session.recalled .. " results, once per session; /context shows them")
-    or "none yet; it runs with the first prompt")
+    or session.in_history and "in the conversation already; /context shows it" or "none yet; it runs with the first prompt")
   add("this session", session.save or "not saved yet; den saves after each turn")
   local stats, failure = read_queue(session)
   if not stats then
@@ -475,10 +450,10 @@ den.command("hindsight", function(args)
 end, { description = "[refresh [all]] — what the memory does; refresh the paused pages, or all of this project" })
 
 ---------------------------------------------------------------- autoInject
--- The text before_turn returns is the same bytes on every turn, so the system
--- prompt stays stable for the provider's prefix cache. It changes only when the
--- roster refreshes (every pageRefreshEveryTurns turns) or the inject call
--- resolves. Per-session state lives in `session`.
+-- before_turn returns only what is new at this turn. den keeps it at that place of the conversation, so the
+-- system prompt and the earlier messages stay the same bytes for the provider's prefix cache. `event.sent` says
+-- what the model still has, also after a restart, /fork, /tree and a compaction. Per-session state lives in `session`.
+local PAGES_TAG, MEMORY_TAG = "<hindsight_pages>", "<hindsight_memory>"
 
 local function trim(s) return (s:match("^%s*(.-)%s*$")) end
 
@@ -668,10 +643,7 @@ den.on("compact", function()
   session.turns, session.attempts = 0, 0
   session.answer, session.injected_at = nil, nil
   session.pages, session.pages_at = nil, nil
-  session.preamble, session.memory, session.refresh = nil, nil, nil
   session.deferred = nil
-  if session.recorded then record_injected() end
-  session.recorded = nil
 end)
 
 local DEFER_TIMEOUT = 5000
@@ -685,31 +657,43 @@ local function bank_is_empty()
   return (total or 0) == 0
 end
 
+--- The last of the messages `sent` that has the block `tag`, or nil.
+local function last_with(sent, tag)
+  for i = #sent, 1, -1 do
+    if sent[i]:find(tag, 1, true) then return sent[i] end
+  end
+end
+
 den.on("before_turn", function(event)
   if not config then return nil end
-  local prompt = event.prompt
+  local prompt, sent = event.prompt, event.sent or {}
+  local has_guide, has_memory = last_with(sent, PAGES_TAG), last_with(sent, MEMORY_TAG)
   session.turns = session.turns + 1
-  if session.turns == 1 and session.deferred == nil then
+  local turns = session.turns
+  if has_memory and not session.injected_at then
+    -- An earlier den, or the turn of a compaction, sent it.
+    session.answer, session.injected_at = "sent", turns
+  elseif session.injected_at and not has_memory then
+    -- /tree went to a point before it.
+    session.answer, session.injected_at, session.attempts = nil, nil, 0
+  end
+  if turns == 1 and session.deferred == nil and not has_memory then
     session.deferred = auto_inject_mode() ~= "none" and bank_is_empty()
-  elseif session.deferred and session.turns > 1 then
+  elseif session.deferred and turns > 1 then
     session.deferred = false
   end
-  local turns = session.turns
   local cadence = config.pageRefreshEveryTurns or REFRESH_EVERY_TURNS
   local mode = auto_inject_mode()
   local max = config.injectQueryMaxChars
   local query = type(max) == "number" and cut.chars(prompt, max) or prompt
-
-  local stale = session.pages == nil or (cadence > 0 and turns - session.pages_at >= cadence)
 
   -- The inject call, once per session unless it failed or autoInjectEveryTurns clears it.
   local every = mode == "reflect" and 0 or (config.autoInjectEveryTurns or 0)
   if session.answer ~= nil and every > 0 and session.injected_at and turns - session.injected_at >= every then
     session.answer, session.attempts = nil, 0
   end
-  local ran = false
+  local memory
   if mode ~= "none" and session.answer == nil and not session.deferred then
-    ran = true
     session.attempts = session.attempts + 1
     session.recalling = true
     status(last_problem)
@@ -726,31 +710,34 @@ den.on("before_turn", function(event)
       session.answer = resolve(got, session.attempts)
     end
     if session.answer ~= "" and session.answer ~= nil then
-      session.memory = build_memory(session.answer)
+      memory = build_memory(session.answer)
       session.injected_at = turns
     end
     session.recalling = nil
     status(last_problem)
   end
 
-  -- The roster, after the inject call.
-  if stale then
+  -- The roster, after the inject call. A session that goes on has the guide already and needs no roster for it.
+  local refresh = cadence > 0 and turns % cadence == 0 and turns > 1 and has_guide
+  local stale = session.pages and cadence > 0 and turns - session.pages_at >= cadence
+  if stale or not session.pages and (refresh or not has_guide) then
     local list = fetch_roster()
     if list then session.pages = list end
     session.pages = session.pages or {}
     session.pages_at = turns
   end
-  local count = #session.pages
 
-  if turns == 1 then session.preamble = build_preamble(count) end
-  if cadence > 0 and turns % cadence == 0 and turns > 1 then session.refresh = build_refresh(count) end
-
-  local text = compose()
-  if text ~= session.recorded then
-    session.recorded = text
-    record_injected()
+  local parts = {}
+  local function add(text) parts[#parts + 1] = text end
+  if not has_guide then add(build_preamble(#session.pages)) end
+  if memory then add(memory) end
+  if refresh then
+    local line = build_refresh(#session.pages)
+    -- With a cadence of one turn, the same line after each prompt says nothing new.
+    local last = last_with(sent, "<hindsight_page_refresh>")
+    if cadence > 1 or not last or not last:find(line, 1, true) then add(line) end
   end
-  return text
+  if #parts > 0 then return { message = table.concat(parts, "\n\n") } end
 end)
 
 ---------------------------------------------------------------- retain
@@ -790,10 +777,13 @@ end
 local function add_turn(role, content) transcript[#transcript + 1] = { role = role, content = content } end
 
 local function read_history(history)
-  transcript = {}
+  transcript, session.in_history = {}, nil
   for _, message in ipairs(history or {}) do
     for _, block in ipairs(message.content or {}) do
-      if block.type == "text" then
+      if block.extension then
+        -- No words of the user: memory must not learn from what it told the model.
+        if block.extension == "hindsight" and block.text:find(MEMORY_TAG, 1, true) then session.in_history = true end
+      elseif block.type == "text" then
         add_turn(message.role == "assistant" and "assistant" or "user", block.text)
       elseif block.type == "tool_call" then
         add_turn("action", block.name .. action_target(block.input))
