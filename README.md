@@ -26,6 +26,7 @@ den remove agents    # remove one
 | `changes` | A widget with the uncommitted changes of the git repository. |
 | `meter` | A widget that shows how full the context window is. |
 | `redact` | Masks secrets in tool output before the model, the session file and the screen get them. |
+| `session-rename` | Names a session from its first prompt. Choose a small, fast model for it in `/settings`. That model gets the prompt. |
 | `web` | The tools `fetch` and `search`. Choose the service in `/settings` and enter its key there. |
 
 Older versions of den had these extensions built in. Your options and keys stay, because den keeps them by the name of the extension.

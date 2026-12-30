@@ -1,0 +1,21 @@
+{
+  "name": "session-rename",
+  "version": "1.0.0",
+  "description": "Names a session from its first prompt; a name from /name always stays",
+  "capabilities": ["env", "proc"],
+  "settings": {
+    "model": {
+      "type": "model",
+      "label": "Model",
+      "default": "last",
+      "description": "Writes the name, from the first prompt; last: the model of the session"
+    },
+    "level": {
+      "type": "choice",
+      "label": "Thinking level",
+      "choices": ["off", "minimal", "low", "medium", "high", "xhigh"],
+      "default": "low",
+      "description": "How much the model thinks about the name"
+    }
+  }
+}

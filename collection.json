@@ -4,6 +4,7 @@
     "changes",
     "meter",
     "redact",
+    "session-rename",
     "web"
   ]
 }
