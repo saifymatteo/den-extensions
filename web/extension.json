@@ -1,0 +1,26 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "description": "Tools: read web pages and search the web; /settings sets the service",
+  "capabilities": ["env", "http"],
+  "settings": {
+    "service": {
+      "type": "choice",
+      "label": "Service",
+      "choices": ["off", "exa", "custom"],
+      "default": "off",
+      "description": "For search and fetch. off: fetch only, with no service"
+    },
+    "key": {
+      "type": "secret",
+      "label": "API key",
+      "description": "The key for the service"
+    },
+    "url": {
+      "type": "text",
+      "label": "Server URL",
+      "default": "",
+      "description": "For custom: a server with /search and /web/fetch"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# Only for the tests of this repository: den itself loads the Lua files and needs none of this.
+name: den_extensions
+description: Tests of the den-extensions collection.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dev_dependencies:
+  # The den that runs the tests. To test with another one, change the commit and run `dart pub get`.
+  den:
+    git:
+      url: https://github.com/saifymatteo/den.git
+      ref: 652a0290c4db3555920d05b6cf4705de9616f815
+  lints: ^6.0.0
+  test: ^1.26.0

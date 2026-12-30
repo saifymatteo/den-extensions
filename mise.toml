@@ -1,0 +1,3 @@
+# The Dart version that CI and the release use. Change it in .github/workflows/ too.
+[tools]
+dart = "3.13.7"
