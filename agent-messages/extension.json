@@ -1,0 +1,1 @@
+{"name": "agent-messages", "version": "1.0.0", "description": "Tool: messages other agents (den, pi, Claude Code) in Herdr GUI terminals", "capabilities": ["env", "proc"]}

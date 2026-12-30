@@ -22,6 +22,7 @@ den remove agents    # remove one
 
 | Name | What it does |
 |---|---|
+| `agent-messages` | The tool `message_agent` messages other agents (den, pi, Claude Code) in the terminals of the Herdr GUI. Not on Windows. |
 | `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents` or `~/.pi/agent/agents`. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
 | `herdr` | Shows the state of den in [herdr](https://herdr.dev), and reopens the session there and in the Herdr GUI. |
