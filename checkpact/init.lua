@@ -1,5 +1,6 @@
 -- `checkpact`: compacts a session without a summary by the model.
 --   1. At 90 % of den's limit `compact_at`, a message asks the model for a checkpoint (the tool `checkpoint`).
+--      The user sees it in the transcript.
 --   2. At the limit, den replaces all up to that checkpoint with a summary that summary.lua builds from the messages.
 --      What came after the checkpoint stays as it is.
 --   3. When one step jumps over the limit before the model was asked, the compaction waits for one reply.
@@ -10,7 +11,7 @@ local summary = require("summary")
 local search = require("search")
 
 local ASK = "The context is almost full, and den will compact it soon. Finish the small step that you are at. Then call "
-  .. "the tool `checkpoint`, before you start anything else, and go on with your work. Do not tell the user about it."
+  .. "the tool `checkpoint`, before you start anything else, and go on with your work."
 
 -- Without a checkpoint, a turn longer than this part of the limit is cut inside, and this part of its end stays.
 local LONG_TURN, KEEP_OF_TURN = 0.5, 0.2
@@ -64,7 +65,10 @@ den.tool({
 den.on("before_reply", function(event)
   compact_at = event.compact_at
   -- den knows no size of the context for some providers, and does not compact on its own then.
-  if compact_at > 0 and #event.sent == 0 and event.used >= compact_at * ask_at then return { message = ASK } end
+  if compact_at > 0 and #event.sent == 0 and event.used >= compact_at * ask_at then
+    local percent = math.floor(event.used / compact_at * 100)
+    return { message = ASK, label = ("checkpact asks for a checkpoint: %d %% of the compaction limit"):format(percent) }
+  end
 end)
 
 ---------------------------------------------------------------- the compaction

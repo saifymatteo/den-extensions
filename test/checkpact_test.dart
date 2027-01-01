@@ -60,6 +60,11 @@ void main() {
     expect(seen.last['text'], 'Read all 30.');
     final summaries = _summaries(h);
     expect(summaries.length, greaterThan(2));
+    // The user sees each request for a checkpoint.
+    expect([
+      for (final m in seen)
+        if (m['type'] == 'prompt' && m['from'] == 'checkpact') m['label'],
+    ], allOf(hasLength(greaterThan(2)), everyElement(startsWith('checkpact asks for a checkpoint: '))));
     for (final (i, summary) in summaries.indexed) {
       expect(summary, startsWith('[checkpact ${i + 1}]'));
       expect(summary, contains('## The current prompt\n\nRead the 30 files'));
