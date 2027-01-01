@@ -3,6 +3,7 @@
     "agent-messages",
     "agents",
     "changes",
+    "checkpact",
     "herdr",
     "hindsight",
     "meter",
