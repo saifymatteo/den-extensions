@@ -21,6 +21,7 @@ test("asks for a checkpoint at 90 % of the limit, once", function()
   test.equal(ask(719), 0)
   test.equal(ask(720), 1)
   test.equal(ask(790, { "asked" }), 0)
+  test.equal(#test.event("before_reply", { used = 50, limit = 0, compact_at = 0, sent = {} }), 0)
 end)
 
 test("the setting moves that point", { settings = { ask_at = 50 } }, function()

@@ -63,7 +63,8 @@ den.tool({
 
 den.on("before_reply", function(event)
   compact_at = event.compact_at
-  if #event.sent == 0 and event.used >= compact_at * ask_at then return { message = ASK } end
+  -- den knows no size of the context for some providers, and does not compact on its own then.
+  if compact_at > 0 and #event.sent == 0 and event.used >= compact_at * ask_at then return { message = ASK } end
 end)
 
 ---------------------------------------------------------------- the compaction
@@ -90,6 +91,7 @@ den.on("before_compact", function(event)
   local messages = event.messages
   local found = summary.landmarks(messages)
   local limit = compact_at or event.limit * 0.8
+  if limit <= 0 then limit = 100000 end
   local keep
   if event.manual then
     -- The user asked at the end of a turn: that turn stays, or what came after a checkpoint in it.
