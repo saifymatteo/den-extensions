@@ -101,6 +101,7 @@ void main() {
     final done = core.messages.firstWhere((m) => m['type'] == 'command_end');
     core.send({'type': 'command', 'name': 'compact', 'args': ''});
     await done;
+    expect(_summaries(h), hasLength(1));
 
     final seen = await prompt(core, 'find');
 
@@ -115,8 +116,12 @@ void main() {
     await first.close();
     final log = Directory('${h.dataDir}/sessions').listSync().whereType<File>().single;
     final core = await h.core(provider: 'model', extensions: [h.extension('model', _model())], resume: log.path);
-    await prompt(core, 'Read them again');
+    final before = _summaries(h).length;
+    final seen = await prompt(core, 'Read them again');
 
+    expect(_errors(seen), isEmpty);
+    expect(seen.last['text'], 'Read all 30.');
+    expect(_summaries(h).length, greaterThan(before));
     expect(_summaries(h).last, allOf(contains('- Decision 1'), contains('- Read the 30 files')));
     expect(jsonEncode(h.entries), isNot(contains('## Earlier summary')));
   });
