@@ -9,6 +9,6 @@ dev_dependencies:
   den:
     git:
       url: https://github.com/saifymatteo/den.git
-      ref: c1c5a8e4b4b974bd95182d2b84f5e32dec07378e
+      ref: ccb4dd9822b1bafd02ed983d59cdac2879198bd8
   lints: ^6.0.0
   test: ^1.26.0
