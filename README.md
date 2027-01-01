@@ -7,7 +7,7 @@ Extensions for [den](https://github.com/saifymatteo/den), a minimal agent harnes
 ## Install
 
 ```bash
-den install git:github.com/saifymatteo/den-extensions              # all nine
+den install git:github.com/saifymatteo/den-extensions              # all ten
 den install git:github.com/saifymatteo/den-extensions agents web   # only these
 ```
 
@@ -25,6 +25,7 @@ den remove agents    # remove one
 | `agent-messages` | The tool `message_agent` messages other agents (den, pi, Claude Code) in the terminals of the Herdr GUI. Not on Windows. |
 | `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents`. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
+| `checkpact` | Compacts a long session without a summary by the model: it asks the model for a checkpoint first, and starts from that. The tool `recall` finds what was compacted away. ⚠ Needs a den newer than v0.5.0. |
 | `herdr` | Shows the state of den in [herdr](https://herdr.dev), and reopens the session there and in the Herdr GUI. |
 | `hindsight` | Memory across sessions, from a [Hindsight](https://hindsight.vectorize.io) server. Set it up in `~/.hindsight/coding-agent.json`. |
 | `meter` | A widget that shows how full the context window is. |
@@ -32,7 +33,7 @@ den remove agents    # remove one
 | `session-rename` | Names a session from its first prompt. Choose a small, fast model for it in `/settings`. That model gets the prompt. |
 | `web` | The tools `fetch` and `search`. Choose the service in `/settings` and enter its key there. |
 
-Older versions of den had these extensions built in. Your options and keys stay, because den keeps them by the name of the extension.
+Older versions of den had these extensions, except `checkpact`, built in. Your options and keys stay, because den keeps them by the name of the extension.
 
 `redact` is a safety net, not a guarantee: a command can still print a secret in another form, such as base64.
 

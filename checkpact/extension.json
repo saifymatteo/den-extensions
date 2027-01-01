@@ -1,0 +1,16 @@
+{
+  "name": "checkpact",
+  "description": "Compaction without a summary by the model: it starts from a checkpoint that the model writes, and the tool recall finds the rest",
+  "version": "1.0.0",
+  "capabilities": ["fs"],
+  "settings": {
+    "ask_at": {
+      "type": "number",
+      "label": "Ask for a checkpoint at (%)",
+      "min": 50,
+      "max": 99,
+      "default": 90,
+      "description": "Part of the limit \"Compact at\" of den at which the model is asked for a checkpoint"
+    }
+  }
+}
