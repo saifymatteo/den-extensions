@@ -3,6 +3,7 @@
 ## [2.1.0] - 2027-01-02
 
 - ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
+- `/agents` opens a list of the runs and of your agents. Enter shows the report of a run, or its task while it goes on. Ctrl+X stops it. The list stays open and shows what changes.
 - After `/agents stop ` the popup shows the runs that go on, with their tasks.
 - `/resume` shows each subagent under the session that started it. Those that ran before this version do not show.
 - A subagent gets its task first and the instructions of its agent file after it, so the first line of its session says what it did.

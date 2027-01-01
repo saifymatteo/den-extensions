@@ -171,7 +171,7 @@ void main() {
     expect(unknown['content'], 'delegate: agent must be one of worker');
   });
 
-  test('the option limits the agents at once; /agents lists and stops them, with no report', () async {
+  test('the option limits the agents at once; /agents stop ends one, with no report', () async {
     final h = _harness();
     h.options({'parallel': 1});
     h.script([
@@ -195,15 +195,82 @@ void main() {
       return (await answer)['choices'];
     }
 
-    expect(await command(''), contains(RegExp(r'run 1 · worker · runs · \d+ s · WAIT')));
     expect(await choices(), [
       {'value': '1', 'description': 'worker: WAIT'},
     ]);
     expect(await command('stop 1'), 'stopped worker 1');
     expect(await choices(), isEmpty, reason: 'only a run that goes on can stop');
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(await command(''), contains('worker · stopped'));
     expect(_data(h, 'user'), hasLength(1));
+  });
+
+  test('/agents lists the runs and then the agents; Enter shows one, Ctrl+X stops a run', () async {
+    final h = _harness({'scout': _scout})
+      ..script([
+        _call('d1', {'agent': 'worker', 'task': 'WAIT here\nfor long'}),
+        _call('d2', {'agent': 'worker', 'task': 'FAIL'}),
+        _call('d3', {'agent': 'scout', 'task': 'Where is X?'}),
+        {'text': 'Waiting.'},
+        {'text': 'Thanks.'},
+        {'text': 'Thanks.'},
+      ]);
+    final core = await h.core(interactive: true);
+    Future<Map> next(String type, Map<String, Object?> message) async {
+      final answer = core.messages.firstWhere((m) => m['type'] == type);
+      core.send(message);
+      return await answer;
+    }
+
+    Future<Map> open() async =>
+        (await next('command_end', {'type': 'command', 'name': 'agents', 'args': ''}))['list'] as Map;
+    Map byId(Object? list) => {for (final row in (list as Map)['rows'] as List) (row as Map)['id']: row};
+
+    await prompt(core, 'go');
+    var list = await open();
+    // The fakes of the other two end by themselves.
+    while (byId(list)['2']['since'] != null || byId(list)['3']['since'] != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      list = await open();
+    }
+    final rows = byId(list);
+    expect(rows.keys, ['1', '2', '3', 'agent:scout', 'agent:worker']);
+    expect([for (final row in rows.values) row['group']], ['Runs', 'Runs', 'Runs', 'Agents', 'Agents']);
+    expect(rows['1'], containsPair('label', 'worker 1: WAIT here'));
+    expect(rows['1'], allOf(containsPair('color', 'info'), contains('since')));
+    expect(rows['2']['color'], 'bad');
+    expect(rows['2']['values'], [
+      {'text': matches(r'^failed after \d+ s$'), 'color': 'bad'},
+    ]);
+    expect(rows['3']['color'], 'good');
+    expect(rows['agent:scout']['label'], 'scout: Looks things up.');
+    expect(list['actions'], [
+      {'key': 'enter', 'label': 'show'},
+      {'key': 'ctrl+x', 'label': 'stop'},
+    ]);
+
+    Future<Map> act(String key, String row) =>
+        next('list', {'type': 'action', 'command': 'agents', 'key': key, 'row': row});
+    expect((await act('enter', '1'))['text'], matches(r'^worker 1 runs for \d+ s\n\nWAIT here\nfor long$'));
+    expect((await act('enter', '2'))['text'], allOf(startsWith('worker 2 failed after'), contains('no such model')));
+    expect((await act('enter', '3'))['text'], matches(r'^scout 3 reported after \d+ s\n\nFound it\.$'));
+    expect((await act('enter', 'agent:scout'))['text'], 'Looks things up.');
+
+    expect((await act('ctrl+x', '3'))['problem'], contains('scout 3 is over already'));
+    expect((await act('ctrl+x', 'agent:scout'))['problem'], contains('only a run can stop'));
+    final changed = core.messages.firstWhere((m) => m['type'] == 'list_changed' && m['command'] == 'agents');
+    final stopped = await act('ctrl+x', '1');
+    expect(stopped['text'], isNull, reason: 'the list stays open');
+    expect(byId(stopped['list'])['1'], allOf(containsPair('mark', '■'), containsPair('color', 'dim')));
+    await changed;
+  });
+
+  test('den -p prints the list of /agents', () async {
+    final h = _harness();
+    expect(await h.cli(['--provider', 'echo', '-p', '/agents']), (
+      0,
+      'Agents\n  worker: Does any self-contained task, with every tool.\n',
+      '',
+    ));
   });
 
   test('den takes the args of a delegation: a prompt of several lines that starts with a dash', () async {
