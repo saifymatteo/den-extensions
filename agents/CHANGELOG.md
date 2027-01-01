@@ -4,6 +4,7 @@
 
 - ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
 - After `/agents stop ` the popup shows the runs that go on, with their tasks.
+- `/resume` shows each subagent under the session that started it. Those that ran before this version do not show.
 - A subagent gets its task first and the instructions of its agent file after it, so the first line of its session says what it did.
 
 ## [2.0.0] - 2026-12-30

@@ -224,4 +224,25 @@ void main() {
     final log = Directory('${h.dataDir}/sessions/agents').listSync(recursive: true).whereType<File>().single;
     expect(log.readAsStringSync(), contains(jsonEncode('- one\n--two')));
   });
+
+  test('the sessions of den name a subagent under the session that started it', () async {
+    final h = _harness()
+      ..script([
+        _call('d1', {'agent': 'worker', 'task': 'Where is X?'}),
+        {'text': 'Ok.'},
+      ]);
+    await h.cli(['--provider', 'echo', '-p', 'go']);
+    // The fake took the args; here the real den runs them.
+    final args = [for (final a in _calls(h).single) '$a'];
+    h.script([
+      {'text': 'Hi.'},
+    ]);
+    expect(await h.cli(args), (0, 'Hi.\n', ''));
+
+    final sessions = (await h.core()).sessions;
+    final parent = sessions.singleWhere((s) => s['label'] == 'go');
+    final subagent = sessions.singleWhere((s) => s['label'] == 'Where is X?');
+    expect(subagent, containsPair('parent', parent['id']));
+    expect(subagent, containsPair('kind', 'subagent'));
+  });
 }

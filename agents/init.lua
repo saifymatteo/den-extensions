@@ -108,6 +108,7 @@ local function argv(agent, task)
   if provider then flag("--model", model) else flag("--model", agent.model or current.model) end
   flag("--level", agent.level or current.level)
   flag("--tools", agent.tools)
+  flag("--parent", session)
   -- The task comes first: /resume names a session by the first line of its prompt.
   local prompt = task:match("^%s*(.*)$")
   if agent.instructions ~= "" then prompt = prompt .. "\n\n# Your instructions\n\n" .. agent.instructions end
