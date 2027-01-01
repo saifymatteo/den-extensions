@@ -42,7 +42,8 @@ local function load_place(dir)
     end
     if fields and fields.description then
       add({ name = fields.name or file_name, description = fields.description, tools = tool_names(fields.tools),
-        model = fields.model, level = levels[fields.thinking] and fields.thinking or nil, instructions = body })
+        model = fields.model, level = levels[fields.thinking] and fields.thinking or nil,
+        instructions = body:match("^%s*(.-)%s*$") })
     end
   end
 end
@@ -107,7 +108,9 @@ local function argv(agent, task)
   if provider then flag("--model", model) else flag("--model", agent.model or current.model) end
   flag("--level", agent.level or current.level)
   flag("--tools", agent.tools)
-  local prompt = agent.instructions ~= "" and agent.instructions .. "\n\n# Your task\n\n" .. task or task
+  -- The task comes first: /resume names a session by the first line of its prompt.
+  local prompt = task:match("^%s*(.*)$")
+  if agent.instructions ~= "" then prompt = prompt .. "\n\n# Your instructions\n\n" .. agent.instructions end
   -- The space keeps a task that starts with "/" from running as a command.
   flag("--print", (prompt:sub(1, 1) == "/" and " " or "") .. prompt)
   return args

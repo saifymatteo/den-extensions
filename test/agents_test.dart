@@ -92,7 +92,8 @@ void main() {
     expect(_flag(args, '--disable'), 'agents');
     // Apart from the agent files of the user, and from the sessions that den continues.
     expect(_flag(args, '--session-dir'), endsWith(['sessions', 'agents'].join(Platform.pathSeparator)));
-    expect(_flag(args, '--print'), '\nYou are a scout.\n\n\n# Your task\n\nWhere is X?');
+    // /resume shows the first line, so the runs of one agent differ there.
+    expect(_flag(args, '--print'), 'Where is X?\n\n# Your instructions\n\nYou are a scout.');
   });
 
   test('the fields of an agent file can go on over several lines', () async {
@@ -144,6 +145,16 @@ void main() {
       ],
     );
     expect(_flag(args, '--print'), ' /new things', reason: 'no command');
+  });
+
+  test('a task that starts with "/" is no command, with instructions after it too', () async {
+    final h = _harness({'scout': _scout})
+      ..script([
+        _call('d1', {'agent': 'scout', 'task': '\n/new things'}),
+        {'text': 'Ok.'},
+      ]);
+    await h.cli(['--provider', 'echo', '-p', 'go']);
+    expect(_flag(_calls(h).single, '--print'), ' /new things\n\n# Your instructions\n\nYou are a scout.');
   });
 
   test('a failed agent says why', () async {
