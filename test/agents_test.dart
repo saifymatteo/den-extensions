@@ -178,8 +178,18 @@ void main() {
       return (await done)['text'];
     }
 
+    Future<Object?> choices() async {
+      final answer = core.messages.firstWhere((m) => m['type'] == 'choices');
+      core.send({'type': 'choices', 'command': 'agents', 'subcommand': 'stop'});
+      return (await answer)['choices'];
+    }
+
     expect(await command(''), contains(RegExp(r'run 1 · worker · runs · \d+ s · WAIT')));
+    expect(await choices(), [
+      {'value': '1', 'description': 'worker: WAIT'},
+    ]);
     expect(await command('stop 1'), 'stopped worker 1');
+    expect(await choices(), isEmpty, reason: 'only a run that goes on can stop');
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(await command(''), contains('worker · stopped'));
     expect(_data(h, 'user'), hasLength(1));

@@ -426,11 +426,15 @@ local function refresh_pages(all)
   return count.failed == 0 and text or text .. " The server refused " .. count.failed .. "."
 end
 
-den.command("hindsight", function(args)
-  if not config then return "Hindsight has no config, or it is off: ~/.hindsight/coding-agent.json" end
-  local action = args:gsub("%s+", " "):match("^ ?(.-) ?$")
-  if action == "refresh" or action == "refresh all" then return refresh_pages(action == "refresh all") end
-  if action ~= "" then error("use /hindsight, /hindsight refresh or /hindsight refresh all", 0) end
+--- `run` for a command: without a config it only says so.
+local function with_config(run)
+  return function()
+    if not config then return "Hindsight has no config, or it is off: ~/.hindsight/coding-agent.json" end
+    return run()
+  end
+end
+
+den.command("hindsight", with_config(function()
   local lines = { "server: " .. api_url(), "bank: " .. session.bank }
   local function add(label, value) lines[#lines + 1] = label .. ": " .. value end
   if last_problem then add("problem", last_problem) end
@@ -447,7 +451,15 @@ den.command("hindsight", function(args)
     and stats.last_memory_write_at:sub(1, 16):gsub("T", " ") .. " UTC" or "never")
   if failure then add("the server cannot process the queue", failure:gsub("%s+", " "):sub(1, 400)) end
   return table.concat(lines, "\n")
-end, { description = "[refresh [all]] — what the memory does; refresh the paused pages, or all of this project" })
+end), {
+  description = "What the memory does",
+  subcommands = {
+    { name = "refresh", description = "Refresh the paused pages of all projects",
+      run = with_config(function() return refresh_pages(false) end) },
+    { name = "refresh all", description = "Refresh all pages of this project",
+      run = with_config(function() return refresh_pages(true) end) },
+  },
+})
 
 ---------------------------------------------------------------- autoInject
 -- before_turn returns only what is new at this turn. den keeps it at that place of the conversation, so the

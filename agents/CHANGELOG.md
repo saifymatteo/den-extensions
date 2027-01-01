@@ -1,5 +1,10 @@
 # Changelog of `agents`
 
+## [2.1.0] - 2027-01-02
+
+- ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
+- After `/agents stop ` the popup shows the runs that go on, with their tasks.
+
 ## [2.0.0] - 2026-12-30
 
 - ⚠ `agents` no longer reads the agents of pi. Copy the files of `~/.pi/agent/agents` to `~/.den/agents`.

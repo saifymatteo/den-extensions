@@ -196,14 +196,32 @@ den.tool({
   end,
 })
 
-den.command("agents", function(args)
-  local id = args:match("^stop%s+(%d+)$")
-  if id then return stop(math.tointeger(tonumber(id))) end
+---------------------------------------------------------------- /agents
+
+local function first_line(text) return text:match("^%s*([^\r\n]*)") end
+
+local function running_choices()
+  local choices = {}
+  for id, run in ipairs(runs) do
+    if run.state == "runs" then
+      choices[#choices + 1] = { value = id, description = run.agent .. ": " .. first_line(run.task) }
+    end
+  end
+  return choices
+end
+
+den.command("agents", function()
   local out = {}
   for i, line in ipairs(lines) do out[i] = line end
   for i, run in ipairs(runs) do
-    local task = run.task:match("^%s*([^\r\n]*)")
-    out[#out + 1] = string.format("run %d · %s · %s · %d s · %s", i, run.agent, run.state, seconds(run), task)
+    out[#out + 1] = string.format("run %d · %s · %s · %d s · %s", i, run.agent, run.state, seconds(run),
+      first_line(run.task))
   end
   return table.concat(out, "\n")
-end, { description = "[stop <number>] — List the subagents and their runs" })
+end, {
+  description = "The subagents and their runs",
+  subcommands = {
+    { name = "stop", description = "Stop a run", run = function(id) return stop(math.tointeger(tonumber(id))) end,
+      argument = { name = "number", description = "The number of the run", required = true, choices = running_choices } },
+  },
+})
