@@ -13,8 +13,7 @@
 local summary = require("summary")
 local search = require("search")
 
-local ASK = "The context is almost full, and den will compact it soon. Finish the small step that you are at. Then call "
-  .. "the tool `checkpoint`, before you start anything else, and go on with your work."
+local ASK = "den will compact the context soon. Finish the current step, call `checkpoint`, then go on with your work."
 
 -- Without a checkpoint, a turn longer than this part of the limit is cut inside, and this part of its end stays.
 local LONG_TURN, KEEP_OF_TURN = 0.5, 0.2
@@ -63,9 +62,8 @@ local function list_field(description) return { type = "array", items = { type =
 
 den.tool({
   name = "checkpoint",
-  description = "Notes where your work stands. A compaction of the context then starts from it, and you lose the "
-    .. "messages before it. Call it when den asks for it, or when the user does. Write what you need to go on "
-    .. "without those messages. den itself keeps the prompts of the user, changed files and commits.",
+  description = "Notes where your work stands. After a compaction, these notes replace the messages before them. "
+    .. "Call it when den or the user asks. den itself keeps the prompts of the user, changed files and commits.",
   parameters = {
     type = "object",
     properties = {
@@ -82,7 +80,8 @@ den.tool({
     end
     if input.next == nil then error("checkpoint: next is required", 0) end
     noted = true
-    return "The checkpoint is saved. Go on with your work."
+    -- What comes next is in the prompt that asked: go on, or stop.
+    return "The checkpoint is saved."
   end,
 })
 

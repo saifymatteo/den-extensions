@@ -16,8 +16,7 @@ local TITLE = "[checkpact %d]"
 --- The prompts that ask for a checkpoint after a turn: the user is away, or typed `/checkpoint`. Both start with
 --- ASK_START, because the summary must not count them as the work of the user.
 local ASK_START = "This is an automatic message of den: "
-local ASK_REST = " Call the tool `checkpoint` now, and no other tool. "
-  .. "Do not go on with the work. If you wait for an answer of the user, put the question into `next`. "
+local ASK_REST = " Call only `checkpoint`. Put any open question for the user into `next`. "
   .. "Then reply only: \"Checkpoint saved. Type `/compact` before you go on.\""
 
 summary.IDLE_ASK = ASK_START .. "the user is away." .. ASK_REST
@@ -173,6 +172,8 @@ end
 
 local function add_checkpoint(state, input)
   state.goal, state.state, state.next = input.goal, input.state, {}
+  -- The checkpoint covers the steps and errors before it. Without one, they are the only record.
+  state.recent, state.errors = {}, {}
   for _, step in ipairs(list(input.next)) do state.next[#state.next + 1] = tostring(step) end
   for _, decision in ipairs(list(input.decisions)) do
     add(state.decisions, clip(tostring(decision), MAX.decision))
