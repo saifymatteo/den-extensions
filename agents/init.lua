@@ -6,52 +6,10 @@
 -- read once per load; /reload reads them again.
 -- $DEN_BIN replaces the den binary.
 
-local paths = require("den.paths")
-local parse = require("den.frontmatter").parse
 local cut = require("den.text")
-local join = paths.join
+local join = require("den.paths").join
+local agents, by_name = require("agent_files").load()
 local max_report = 50 * 1024
-
-local levels = { off = true, minimal = true, low = true, medium = true, high = true, xhigh = true }
-
----------------------------------------------------------------- agent files
-
--- The `tools` field, "read, bash" or a list with "- read" lines, as den names: no field, no limit.
-local function tool_names(field)
-  if not field then return nil end
-  local names = {}
-  for name in field:gmatch("[%w_][%w_%-]*") do names[#names + 1] = name end
-  return table.concat(names, ",")
-end
-
-local agents, by_name = {}, {}
-
-local function add(agent)
-  if by_name[agent.name] then return end
-  agents[#agents + 1], by_name[agent.name] = agent, agent
-end
-
-local function load_place(dir)
-  local ok, entries = pcall(den.fs.list, dir)
-  for _, entry in ipairs(ok and entries or {}) do
-    local file_name = entry.type == "file" and entry.name:match("^(.+)%.md$")
-    local fields, body
-    if file_name then
-      local read, text = pcall(den.fs.read, join(dir, entry.name))
-      if read then fields, body = parse(text) end
-    end
-    if fields and fields.description then
-      add({ name = fields.name or file_name, description = fields.description, tools = tool_names(fields.tools),
-        model = fields.model, level = levels[fields.thinking] and fields.thinking or nil,
-        instructions = body:match("^%s*(.-)%s*$") })
-    end
-  end
-end
-
-local den_dir = paths.den()
-if den_dir then load_place(join(den_dir, "agents")) end
-add({ name = "worker", description = "Does any self-contained task, with every tool.", instructions = "" })
-table.sort(agents, function(a, b) return a.name < b.name end)
 
 ---------------------------------------------------------------- runs
 
