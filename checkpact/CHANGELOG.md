@@ -1,5 +1,9 @@
 # Changelog of `checkpact`
 
+## [1.2.0] - 2027-01-02
+
+- `/checkpoint` asks the model for a checkpoint at once. Use it when you stop and want to go on another day: `/resume` the session then, and type `/compact` before your next prompt.
+
 ## [1.1.0] - 2027-01-02
 
 - When you are away, `checkpact` asks the model once for a checkpoint, while the prompt cache is still warm. Type `/compact` when you come back, before your next prompt: with the checkpoint, only a short context is then sent. It asks from 30,000 tokens.
