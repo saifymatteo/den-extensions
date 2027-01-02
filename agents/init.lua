@@ -164,9 +164,9 @@ end
 local report_rule = [[# Your report
 
 Start your final message with exactly one word on its own line, before any other part of the report:
-- `done`: the task is finished and verified.
-- `question`: a decision that only the main agent or the user can make. State it with your recommended answer.
-- `blocked`: you cannot go on. Give the evidence and a recommendation.]]
+- `done`: every part of the task is finished, and a check that you ran proves it. Name the check.
+- `question`: you need a decision that the task leaves open. State it with your recommended answer.
+- `blocked`: something outside the task stops you. Give the evidence and a recommendation.]]
 
 local function verdict_in(report)
   local word = (report:match("^[#*_`>%s%-]*(%a+)") or ""):lower()
@@ -227,8 +227,8 @@ local function send_notice(run)
   local parts = { string.format("%s after %d s. This is an automatic message.", head, (den.now() - run.started) // 1000) }
   if #calls > 0 then parts[#parts + 1] = "Its last tool calls:\n- " .. table.concat(calls, "\n- ") end
   if text ~= "" then parts[#parts + 1] = "The end of its latest text:\n" .. cut.tail(text, 400) end
-  parts[#parts + 1] = string.format("If it makes progress, call delegate with extend = %d and turns. If it repeats itself, do "
-    .. "nothing: it then writes its report after turn %d. Decide without asking the user.", run.id, run.budget)
+  parts[#parts + 1] = string.format("If these calls show progress, such as edits, test runs or commits, call delegate with "
+    .. "extend = %d and turns. If they repeat themselves, leave it: it writes its report after turn %d. Decide this yourself.", run.id, run.budget)
   den.prompt(table.concat(parts, "\n\n"), { label = head, session = run.owner })
 end
 
@@ -494,20 +494,19 @@ den.tool({
   name = "delegate",
   description = "Give a self-contained task to a subagent with a context of its own, so that long lookups and separate "
     .. "work stay out of yours. It sees nothing of this conversation: put every fact and path it needs into the task. "
-    .. "The call returns at once, and a message brings the report. Do other work or end your turn; do not poll. "
-    .. "For independent tasks, make several calls in one reply; those without room wait in a queue. "
+    .. "The call returns at once, and a message brings the report: do other work, or end your turn. "
+    .. "For independent tasks, make several calls in one reply; den queues those that have no room. "
     .. "Agents that change files at the same time need separate files.\n"
-    .. "A report starts with `done`, `question` or `blocked`. Check a `done` before you rely on it. Answer a `question` "
-    .. "yourself or ask the user, and unblock or re-plan a `blocked`. To go on with the same agent and its context, set "
-    .. "`resume` to its run number and `task` to your reply.\n"
+    .. "A report starts with `done`, `question` or `blocked`. Check a `done` before you rely on it. Settle a `question` "
+    .. "yourself or ask the user, and unblock or re-plan a `blocked`; then resume the run, because it keeps its context.\n"
     .. "Give either agent and task, resume and task, extend and turns, or stop.\nAgents:\n" .. table.concat(lines, "\n"),
   parameters = {
     type = "object",
     properties = {
       agent = { type = "string", enum = names },
-      task = { type = "string", description = "What to do and what to report back; with resume, your reply" },
+      task = { type = "string", description = "What to do and what to report back" },
       cwd = { type = "string", description = "The directory where the agent works, such as a git worktree. Default: yours" },
-      resume = { type = "integer", description = "Go on with the run of this number, which is over" },
+      resume = { type = "integer", description = "Continue the ended run with this number; task is your reply to it" },
       extend = { type = "integer", description = "Raise the turn budget of the run with this number, after a notice" },
       turns = { type = "integer", description = "With extend: how many turns more" },
       stop = { type = "integer", description = "Stop the run with this number" },

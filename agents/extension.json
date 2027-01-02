@@ -18,7 +18,7 @@
       "default": 50,
       "min": 1,
       "max": 10000,
-      "description": "After so many turns a subagent must write its report. maxTurns in an agent file wins"
+      "description": "The turns after which a subagent must write its report. maxTurns in an agent file wins"
     },
     "stall": {
       "type": "number",
@@ -26,13 +26,13 @@
       "default": 10,
       "min": 1,
       "max": 1440,
-      "description": "den stops a subagent that does nothing for so long. A bash command with a longer timeout gets that time"
+      "description": "den stops a subagent after this time without activity. A bash command with a longer timeout gets that time"
     },
     "off": {
       "type": "text",
       "label": "Extensions off in subagents",
       "default": "",
-      "description": "Their names, such as hindsight, agent-messages"
+      "description": "Names, separated by commas, such as hindsight, agent-messages"
     }
   }
 }

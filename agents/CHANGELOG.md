@@ -2,17 +2,18 @@
 
 ## [3.0.0] - 2027-01-02
 
-- A subagent has a turn budget: 50, or what you set in `/settings`. At its end the subagent must write its report. 5 turns later no tool works, and after 5 more den stops it. `maxTurns` in an agent file wins, and `/agents turns <agent> <number>` writes it there.
-- den stops a subagent that does nothing for 10 minutes. A `bash` command with a longer timeout gets that time. `/settings` changes the limit.
-- `/new`, `/resume` and `/fork` stop the subagents of the session that you leave. Before, they went on, but nobody got their reports.
-- At 80 % of the budget the model gets a notice with what the subagent did last. It can extend the budget, up to three times its size.
-- The widget shows the turn and the context of each subagent, such as `turn 12/50 · 34k`. The context turns orange from 50 % and red from 70 %. The tasks no longer stand there: `/agents` shows them.
-- More subagents than may run at once wait in a queue, at most 32. Before, den refused them.
-- A report starts with `done`, `question` or `blocked`, and its title shows that word.
-- The model can go on with a subagent that is over, such as to answer its question. The subagent keeps its context. This also works after `/reload` and a restart.
-- The model can choose the directory where a subagent works, such as a git worktree.
-- `/agents stop all` stops all subagents. When you stop one, or `/reload` ends it, the model learns that no report will come.
-- The option "Extensions off in subagents" keeps extensions such as `hindsight` out of them.
+- The widget shows the turn and the context of each subagent, such as `turn 12/50 · 34k`. The context turns orange from 50 % and red from 70 %. `/agents` still shows the tasks.
+- Each subagent has a budget of 50 turns. Then it must write its report. den blocks its tools 5 turns later, and stops it after 5 more.
+- Change the budget for all agents in `/settings`, or for one with `/agents turns <agent> <number>`. That command writes `maxTurns` into the agent file.
+- At 80 % of the budget, the model sees the last steps of the subagent and can extend the budget, up to three times its size.
+- den stops a subagent after 10 minutes without activity. A `bash` command with a longer timeout gets that time. Change the limit in `/settings`.
+- When all places are taken, up to 32 more subagents wait in a queue. Before, den refused them.
+- Each report starts with `done`, `question` or `blocked`. You see that word in its title.
+- The model can resume a subagent that ended, for example to answer its question. The subagent keeps its context, also after a restart of den.
+- The model can choose the directory of a subagent, such as a git worktree.
+- `/agents stop all` stops all subagents. den tells the model about each one that you stop.
+- `/new`, `/resume` and `/fork` stop the subagents of the session that you leave. Before, they went on and their reports were lost.
+- Turn extensions such as `hindsight` off in subagents with the option "Extensions off in subagents".
 
 ## [2.1.0] - 2027-01-02
 
