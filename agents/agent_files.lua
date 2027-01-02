@@ -13,8 +13,14 @@ function agent_files.names_in(field)
   return names
 end
 
+--- `value` as a whole number above 0, or nil.
+function agent_files.positive(value)
+  local number = math.tointeger(tonumber(value))
+  return number and number > 0 and number or nil
+end
+
 --- Returns the agents, sorted by name, and the same by name. An agent is
---- {name, description, path, tools, model, level, instructions}.
+--- {name, description, path, tools, model, level, max_turns, instructions}.
 function agent_files.load()
   local agents, by_name = {}, {}
   local function add(agent)
@@ -37,12 +43,28 @@ function agent_files.load()
         -- The names of den. No field, no limit.
         tools = fields.tools and table.concat(agent_files.names_in(fields.tools), ","),
         model = fields.model, level = levels[fields.thinking] and fields.thinking or nil,
-        instructions = body:match("^%s*(.-)%s*$") })
+        max_turns = agent_files.positive(fields.maxTurns), instructions = body:match("^%s*(.-)%s*$") })
     end
   end
   add({ name = "worker", description = "Does any self-contained task, with every tool.", instructions = "" })
   table.sort(agents, function(a, b) return a.name < b.name end)
   return agents, by_name
+end
+
+--- Writes `maxTurns` into the frontmatter of the agent file and leaves the rest as it is.
+function agent_files.set_turns(agent, value)
+  local turns = agent_files.positive(value)
+  if not turns then error("give a whole number above 0", 0) end
+  local text = den.fs.read(agent.path)
+  local carriage = text:match("^%-%-%-(\r?)\n")
+  local head_end = carriage and text:find("\n---", 4, true)
+  if not head_end then error(agent.path .. " has no frontmatter any more", 0) end
+  local head, rest = text:sub(1, head_end), text:sub(head_end + 1)
+  local field = "maxTurns: " .. turns .. carriage
+  local replaced, count = head:gsub("\nmaxTurns:[^\n]*", "\n" .. field, 1)
+  den.fs.write(agent.path, (count == 1 and replaced or head .. field .. "\n") .. rest)
+  agent.max_turns = turns
+  return string.format("%s gets %d turns from its next run on, as %s now says", agent.name, turns, agent.path)
 end
 
 return agent_files

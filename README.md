@@ -23,7 +23,7 @@ den remove agents    # remove one
 | Name | What it does |
 |---|---|
 | `agent-messages` | The tool `message_agent` messages other agents (den, pi, Claude Code) in the terminals of the Herdr GUI. Not on Windows. |
-| `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents`. ⚠ Needs a den newer than v0.5.0. |
+| `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents`. A widget shows their turns and context. Each has a turn budget, and the model can go on with one that is over. ⚠ Needs a den newer than v0.5.0. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
 | `checkpact` | Compacts a long session without a summary by the model: it asks the model for a checkpoint first, which you see in the transcript, and starts from that. The tool `recall` finds what was compacted away. It also asks when you are away, before the prompt cache ends, so that you can `/compact` when you come back. Set the minutes for each provider in `/settings`, or type `/checkpoint` when you stop. ⚠ Needs a den newer than v0.5.0. |
 | `herdr` | Shows the state of den in [herdr](https://herdr.dev), and reopens the session there and in the Herdr GUI. |

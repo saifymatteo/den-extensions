@@ -1,6 +1,6 @@
 {
   "name": "agents",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Tool: delegates a task to a subagent, a den of its own; /agents lists them",
   "capabilities": ["env", "fs", "proc", "prompt"],
   "settings": {
@@ -10,7 +10,29 @@
       "default": 4,
       "min": 1,
       "max": 16,
-      "description": "How many subagents may run at the same time"
+      "description": "How many subagents may run at the same time; more wait in a queue"
+    },
+    "turns": {
+      "type": "number",
+      "label": "Turn budget",
+      "default": 50,
+      "min": 1,
+      "max": 10000,
+      "description": "After so many turns a subagent must write its report. maxTurns in an agent file wins"
+    },
+    "stall": {
+      "type": "number",
+      "label": "Stall limit, minutes",
+      "default": 10,
+      "min": 1,
+      "max": 1440,
+      "description": "den stops a subagent that does nothing for so long. A bash command with a longer timeout gets that time"
+    },
+    "off": {
+      "type": "text",
+      "label": "Extensions off in subagents",
+      "default": "",
+      "description": "Their names, such as hindsight, agent-messages"
     }
   }
 }
