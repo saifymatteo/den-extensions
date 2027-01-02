@@ -8,6 +8,7 @@
 --   4. The tool `recall` finds what the summary leaves out, in the session file.
 --   5. When the user is away for the time in `idle_ask`, a prompt asks for a checkpoint while the prompt cache is still warm.
 --      `/compact` needs no model, so the user can then go on with a short context, also after the cache is gone.
+--      `/checkpoint` sends the same prompt at once.
 
 local summary = require("summary")
 local search = require("search")
@@ -35,7 +36,7 @@ local interactive, provider, model
 local used = 0
 -- Goes up when something happens, so that a timer that started before does nothing.
 local activity = 0
--- Whether the model wrote a checkpoint, or was asked for one while the user was away, since the last prompt.
+-- Whether the model wrote a checkpoint, or was asked for one after the turn, since the last prompt of the user.
 local noted = false
 
 local function open(event)
@@ -95,14 +96,18 @@ den.on("before_reply", function(event)
   end
 end)
 
----------------------------------------------------------------- the checkpoint while the user is away
+---------------------------------------------------------------- the checkpoint after a turn
+
+den.command("checkpoint", function()
+  den.prompt(summary.USER_ASK, { label = "checkpact asks for a checkpoint, because you typed /checkpoint" })
+end, { description = "Notes where the work stands, so that you can stop, and /compact when you come back" })
 
 den.on("model", function(event) provider, model = event.provider, event.model end)
 den.on("meter", function(event) used = event.used end)
 
 den.on("prompt", function(event)
   activity = activity + 1
-  noted = summary.is_idle_ask(event.text)
+  noted = summary.is_ask(event.text)
 end)
 
 den.on("stop", function(event)

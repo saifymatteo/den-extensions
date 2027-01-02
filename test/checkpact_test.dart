@@ -116,6 +116,36 @@ void main() {
     expect(await _away(options: {'idle_ask': 'openai=0'}), isEmpty, reason: 'turned off');
   });
 
+  test('/checkpoint, and /compact in the resumed session, keep the work and the last reply to the user', () async {
+    final h = Harness.create('checkpact');
+    final model = h.extension('model', '''
+      den.provider({ name = "model", context_window = 100000, stream = function(request, emit)
+        local last = request.messages[#request.messages].content[1]
+        if last.type == "tool_result" then return emit({ type = "text", text = "Checkpoint saved." }) end
+        if last.text == "Plan?" then return emit({ type = "text", text = "Shall I do A or B?" }) end
+        emit({ type = "tool_call", id = "c", name = "checkpoint", input = { goal = "A green build", state = "s", next = {} } })
+      end })
+    ''');
+    final first = await h.core(provider: 'model', extensions: [model]);
+    await prompt(first, 'Plan?');
+    final asked = first.messages.firstWhere((m) => m['type'] == 'turn_end');
+    first.send({'type': 'command', 'name': 'checkpoint', 'args': ''});
+    expect((await asked)['text'], 'Checkpoint saved.');
+    await first.close();
+
+    final log = Directory('${h.dataDir}/sessions').listSync().whereType<File>().single;
+    final core = await h.core(provider: 'model', extensions: [model], resume: log.path);
+    final done = core.messages.firstWhere((m) => m['type'] == 'command_end');
+    core.send({'type': 'command', 'name': 'compact', 'args': ''});
+    await done;
+
+    final summary = _summaries(h).single;
+    expect(summary, contains('## Your checkpoint: goal\n\nA green build'));
+    expect(summary, contains('## Your reply before the current prompt\n\nShall I do A or B?'));
+    expect(summary, isNot(contains('## The current prompt')));
+    expect(summary, isNot(contains('automatic message')));
+  });
+
   test('a turn of many times the context ends, and each summary has the prompt and all decisions', () async {
     final h = Harness.create('checkpact');
     final core = await _start(h);

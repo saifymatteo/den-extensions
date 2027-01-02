@@ -2,7 +2,7 @@
 -- The sections and what goes into them follow pi-vcc and pi-blackhole (see THIRD_PARTY.md).
 --
 -- A state is what one compaction knows:
---   {count, goal, state, next, decisions, prompts, changed, read, commits, errors, recent, reply, prompt, earlier, said, idle}
+--   {count, goal, state, next, decisions, prompts, changed, read, commits, errors, recent, reply, prompt, earlier, said, asked}
 -- The next compaction goes on from it, so nothing has to be read out of an old summary.
 
 local cut = require("den.text")
@@ -13,13 +13,18 @@ local NAME = "checkpact"
 local PREFIX = "Summary of the earlier conversation:"
 local TITLE = "[checkpact %d]"
 
---- The prompt that asks for a checkpoint while the user is away. It is no prompt of the user.
-summary.IDLE_ASK = "This is an automatic message of den: the user is away. Call the tool `checkpoint` now, and no other tool. "
+--- The prompts that ask for a checkpoint after a turn: the user is away, or typed `/checkpoint`. Both start with
+--- ASK_START, because the summary must not count them as the work of the user.
+local ASK_START = "This is an automatic message of den: "
+local ASK_REST = " Call the tool `checkpoint` now, and no other tool. "
   .. "Do not go on with the work. If you wait for an answer of the user, put the question into `next`. "
   .. "Then reply only: \"Checkpoint saved. Type `/compact` before you go on.\""
 
---- Whether `text` is that prompt. Another extension can have added text after it.
-function summary.is_idle_ask(text) return text:sub(1, #summary.IDLE_ASK) == summary.IDLE_ASK end
+summary.IDLE_ASK = ASK_START .. "the user is away." .. ASK_REST
+summary.USER_ASK = ASK_START .. "the user stops here, and goes on later." .. ASK_REST
+
+--- Whether `text` is one of these prompts.
+function summary.is_ask(text) return text:sub(1, #ASK_START) == ASK_START end
 
 -- The most that stays of each part: characters, or items of a list.
 local MAX = { goal = 2000, state = 8000, next = 4000, decision = 500, prompt_in_list = 400, line = 240, command = 100, key = 2000, recent = 10000,
@@ -62,14 +67,14 @@ function summary.tokens(message)
   return size // 4
 end
 
-local function asks_while_idle(message)
+local function asks_for_checkpoint(message)
   local first = message.role == "user" and message.content[1]
-  return first and first.text and summary.is_idle_ask(first.text)
+  return first and first.text and summary.is_ask(first.text)
 end
 
 -- What the user wrote in a message, or nil: not the text of extensions, nor a summary.
 local function prompt_of(message)
-  if message.role ~= "user" or asks_while_idle(message) then return end
+  if message.role ~= "user" or asks_for_checkpoint(message) then return end
   local parts = {}
   for _, block in ipairs(message.content) do
     if block.type == "text" and not block.extension and block.text:sub(1, #PREFIX) ~= PREFIX then
@@ -208,21 +213,21 @@ function summary.collect(messages, keep, states)
   local state, from = start_state(messages, states)
   if from >= keep then return end
   local said -- The last text of the model in the current turn.
-  -- `state.idle`: the model answers den, not the user. The reply before that is the one that the user will answer.
+  -- `state.asked`: the model answers den, not the user. The reply before that is the one that the user will answer.
   for i = from, keep - 1 do
     local message = messages[i]
     local prompt = prompt_of(message)
-    if asks_while_idle(message) then
+    if asks_for_checkpoint(message) then
       said = said or state.said
-      state.reply, state.prompt, state.idle = said or state.reply, nil, true
+      state.reply, state.prompt, state.asked = said or state.reply, nil, true
     elseif prompt then
-      state.reply, state.prompt, state.idle, said = said or state.said, prompt, nil, nil
+      state.reply, state.prompt, state.asked, said = said or state.said, prompt, nil, nil
       state.prompts[#state.prompts + 1] = one_line(without_skills(prompt), MAX.prompt_in_list)
       state.recent[#state.recent + 1] = "user: " .. one_line(without_skills(prompt), MAX.line)
     end
     for _, block in ipairs(message.role == "assistant" and message.content or {}) do
       if block.type == "text" and block.text:find("%S") then
-        if not state.idle then
+        if not state.asked then
           said = block.text
           state.recent[#state.recent + 1] = "you: " .. one_line(block.text, MAX.line)
         end

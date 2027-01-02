@@ -1,7 +1,7 @@
 {
   "name": "checkpact",
   "description": "Compaction without a summary by the model: it starts from a checkpoint that the model writes, and the tool recall finds the rest",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "capabilities": ["fs", "prompt"],
   "settings": {
     "ask_at": {
