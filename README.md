@@ -23,7 +23,7 @@ den remove agents    # remove one
 | Name | What it does |
 |---|---|
 | `agent-messages` | The tool `message_agent` messages other agents (den, pi, Claude Code) in the terminals of the Herdr GUI. Not on Windows. |
-| `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents`. ⚠ Needs a den newer than v0.5.0. |
+| `agents` | The model delegates a task to a subagent with its own context. Agents are Markdown files in `~/.den/agents`. A widget shows their turns and context. Each has a turn budget, and the model can resume one that ended. ⚠ Needs a den newer than v0.5.0. |
 | `changes` | A widget with the uncommitted changes of the git repository. |
 | `checkpact` | Compacts a long session without a summary by the model: it asks the model for a checkpoint first, which you see in the transcript, and starts from that. The tool `recall` finds what was compacted away. It also asks when you are away, before the prompt cache ends, so that you can `/compact` when you come back. Set the minutes for each provider in `/settings`, or type `/checkpoint` when you stop. ⚠ Needs a den newer than v0.5.0. |
 | `herdr` | Shows the state of den in [herdr](https://herdr.dev), and reopens the session there and in the Herdr GUI. |
@@ -45,7 +45,7 @@ Older versions of den had these extensions, except `checkpact`, built in. Your o
 2. Get den and the test packages: `dart pub get`.
 3. Run all checks: `bash tool/check.sh`. CI runs them on Linux and Windows.
 
-To try one extension from your checkout, run `den --extension ./web`.
+To try one extension from your checkout, run `den --extension ./web`. ⚠ Subagents do not get `--extension`. To try `agents`, link its directory into `~/.den/extensions` instead.
 
 There are two kinds of tests:
 

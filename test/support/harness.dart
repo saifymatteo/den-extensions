@@ -75,9 +75,9 @@ class Harness {
   );
 
   /// Writes an extra extension and returns its directory.
-  String extension(String name, String source) {
+  String extension(String name, String source, {List<String> capabilities = const []}) {
     final dir = Directory('${root.path}/ext/$name')..createSync(recursive: true);
-    File('${dir.path}/extension.json').writeAsStringSync(jsonEncode({'name': name}));
+    File('${dir.path}/extension.json').writeAsStringSync(jsonEncode({'name': name, 'capabilities': capabilities}));
     File('${dir.path}/init.lua').writeAsStringSync(source);
     return dir.path;
   }
