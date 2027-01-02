@@ -54,10 +54,12 @@ Future<void> main(List<String> args) async {
   if (prompt.contains('NEAR')) {
     progress(41);
     // Goes on until somebody extends its budget.
-    while (File(budget!).readAsStringSync() == '50') {
+    int? raised;
+    // The file is empty for a moment while den writes it.
+    while ((raised = int.tryParse(File(budget!).readAsStringSync())) == null || raised == 50) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
-    stdout.writeln('done\nThe budget is ${File(budget).readAsStringSync()}.');
+    stdout.writeln('done\nThe budget is $raised.');
     return;
   }
   if (prompt.contains('ENDLESS')) progress(61);

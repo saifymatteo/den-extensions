@@ -10,6 +10,7 @@ child.block_after, child.kill_after = 5, 10
 
 local wrap_up = "Your turn budget of %d turns is used up. Stop now: finish only what would be broken otherwise, and write your "
   .. "final report. Say what is done and what is not. After " .. child.block_after .. " more turns no tool works."
+local goes_on = "Your turn budget is now %d turns, so you need not stop yet. Go on with the task."
 local blocked = "the turn budget is used up, so no tool works any more; write your final report now"
 
 -- How long a command of `bash` may take, in seconds: without a timeout of its own, and at most.
@@ -32,11 +33,15 @@ function child.run(budget_file)
   den.on("before_reply", function(event)
     local read, text = pcall(den.fs.read, budget_file)
     budget = read and math.tointeger(tonumber(text)) or budget
-    local wraps_up = budget and state.turn >= budget and not state.wrapped
+    local is_over = budget and state.turn >= budget
+    local wraps_up = is_over and not state.wrapped
+    -- It was extended in the moment in which it got the message to stop.
+    local may_go_on = state.wrapped and not is_over
     state.turn, state.used, state.limit = state.turn + 1, event.used, event.limit
-    if wraps_up then state.wrapped = true end
+    state.wrapped = is_over or false
     send()
     if wraps_up then return { message = wrap_up:format(budget), label = "turn budget" } end
+    if may_go_on then return { message = goes_on:format(budget), label = "turn budget" } end
   end)
 
   den.on("meter", function(event)

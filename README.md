@@ -45,7 +45,7 @@ Older versions of den had these extensions, except `checkpact`, built in. Your o
 2. Get den and the test packages: `dart pub get`.
 3. Run all checks: `bash tool/check.sh`. CI runs them on Linux and Windows.
 
-To try one extension from your checkout, run `den --extension ./web`.
+To try one extension from your checkout, run `den --extension ./web`. ⚠ A subagent does not get `--extension`. So to try `agents`, put a link to its directory into `~/.den/extensions`.
 
 There are two kinds of tests:
 

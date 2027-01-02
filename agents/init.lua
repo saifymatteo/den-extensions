@@ -414,7 +414,10 @@ local function resume(input)
   if goes_on(run) then error("delegate: " .. name_of(run) .. " still runs; wait for its report", 0) end
   if not by_name[run.agent] then error("delegate: there is no agent " .. run.agent .. " any more", 0) end
   -- After a stop, the process takes a moment to end.
-  while run.busy and not den.cancelled() do den.sleep(50) end
+  while run.busy do
+    if den.cancelled() then error("delegate: cancelled", 0) end
+    den.sleep(50)
+  end
   check_room()
   -- One that ended before its first sign of life has no session, so it starts again with both texts.
   local task = run.child and input.task or run.task .. "\n\n" .. input.task
@@ -431,8 +434,9 @@ local function extend(input)
   end
   local most = run.base_budget * 3
   if run.budget >= most then error("delegate: " .. name_of(run) .. " has the most turns it can get, " .. most, 0) end
-  run.budget = math.min(run.budget + more, most)
-  den.fs.write(run.budget_file, tostring(run.budget))
+  local budget = run.budget + math.min(more, most - run.budget)
+  den.fs.write(run.budget_file, tostring(budget))
+  run.budget = budget
   local notice_at = notice_turn(run.budget)
   run.notice_at = notice_at > turns_done(run) and notice_at or nil
   show_widget()

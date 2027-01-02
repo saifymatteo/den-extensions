@@ -61,8 +61,19 @@ function agent_files.set_turns(agent, value)
   if not head_end then error(agent.path .. " has no frontmatter any more", 0) end
   local head, rest = text:sub(1, head_end), text:sub(head_end + 1)
   local field = "maxTurns: " .. turns .. carriage
-  local replaced, count = head:gsub("\nmaxTurns:[^\n]*", "\n" .. field, 1)
-  den.fs.write(agent.path, (count == 1 and replaced or head .. field .. "\n") .. rest)
+  local from, to = head:find("\nmaxTurns:[^\n]*")
+  if from then
+    -- An indented line goes on with the old value.
+    local _, more = head:find("^\n[ \t]+%S[^\n]*", to + 1)
+    while more do
+      to = more
+      _, more = head:find("^\n[ \t]+%S[^\n]*", to + 1)
+    end
+    head = head:sub(1, from) .. field .. head:sub(to + 1)
+  else
+    head = head .. field .. "\n"
+  end
+  den.fs.write(agent.path, head .. rest)
   agent.max_turns = turns
   return string.format("%s gets %d turns from its next run on, as %s now says", agent.name, turns, agent.path)
 end

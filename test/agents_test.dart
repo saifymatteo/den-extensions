@@ -267,7 +267,7 @@ void main() {
       ..script([
         _call('d1', {'agent': 'worker', 'task': 'NEAR LOG'}),
         {'text': 'Waiting.'},
-        _call('d2', {'extend': 1, 'turns': 500}),
+        _call('d2', {'extend': 1, 'turns': 9223372036854775807}),
         {'text': 'Go on.'},
         {'text': 'Thanks.'},
       ]);
@@ -489,6 +489,9 @@ void main() {
     file.writeAsStringSync(_scout.replaceAll('\n', '\r\n'));
     await command(core, 'turns scout 70');
     expect(file.readAsStringSync(), contains('thinking: low\r\nmaxTurns: 70\r\n---\r\n'));
+    file.writeAsStringSync(_scout.replaceFirst('thinking: low\n', 'maxTurns: >\n  80\nthinking: low\n'));
+    await command(core, 'turns scout 60');
+    expect(file.readAsStringSync(), _scout.replaceFirst('thinking: low\n', 'maxTurns: 60\nthinking: low\n'));
   });
 
   test('the option turns extensions off in the agents, but never this one', () async {
@@ -629,6 +632,40 @@ void main() {
       'unknown tool "delegate"',
       for (var i = 2; i <= 7; i++) 'seen',
       startsWith('blocked: the turn budget is used up'),
+    ]);
+  });
+
+  test('a subagent whose budget grows after its wrap-up goes on, and wraps up at the new one', () async {
+    final h = _harness();
+    final budget = File('${h.root.path}/budget.txt')..writeAsStringSync('1');
+    final tool = h.extension(
+      'tool',
+      '''
+      den.tool({ name = "raise", run = function() den.fs.write("${budget.path.replaceAll(r'\', '/')}", "3") end })
+    ''',
+      capabilities: ['fs'],
+    );
+    h.vars['DEN_SUBAGENT'] = budget.path;
+    Map<String, Object?> raise(int i) => {
+      'tool_calls': [
+        {'id': '$i', 'name': 'raise', 'input': <String, Object?>{}},
+      ],
+    };
+    h.script([
+      {
+        'tool_calls': [
+          {'id': '0', 'name': 'none', 'input': <String, Object?>{}},
+        ],
+      },
+      raise(1),
+      raise(2),
+      {'text': 'Done.'},
+    ]);
+    await h.cli(['-e', tool, '--provider', 'echo', '-p', 'go']);
+    expect(_data(h, 'message').where((m) => m['extension'] == 'agents').map((m) => m['text']), [
+      startsWith('Your turn budget of 1 turns is used up.'),
+      startsWith('Your turn budget is now 3 turns'),
+      startsWith('Your turn budget of 3 turns is used up.'),
     ]);
   });
 
