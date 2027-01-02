@@ -6,6 +6,8 @@
 --   3. When one step jumps over the limit before the model was asked, the compaction waits for one reply.
 --      Without a checkpoint after that, it keeps the last prompt, or the last steps of a long turn.
 --   4. The tool `recall` finds what the summary leaves out, in the session file.
+--   5. When the user is away for the time in `idle_ask`, a prompt asks for a checkpoint while the prompt cache is still warm.
+--      `/compact` needs no model, so the user can then go on with a short context, also after the cache is gone.
 
 local summary = require("summary")
 local search = require("search")
@@ -16,17 +18,37 @@ local ASK = "The context is almost full, and den will compact it soon. Finish th
 -- Without a checkpoint, a turn longer than this part of the limit is cut inside, and this part of its end stays.
 local LONG_TURN, KEEP_OF_TURN = 0.5, 0.2
 
+local MINUTE = 60 * 1000
+-- A request that comes later than this after its time does not go out: the computer slept, and the cache can be gone.
+local MAX_LATE = 5 * MINUTE
+-- A smaller context costs little to send again.
+local MIN_IDLE_TOKENS = 30000
+
 local ask_at = den.setting("ask_at") / 100
+local idle_times, idle_problem = require("idle").parse(den.setting("idle_ask"))
 local session_file
 -- What each compaction on this branch of the session knew, oldest first.
 local states = {}
 local compact_at
 
-local function open(event) states = event.records end
+local interactive, provider, model
+local used = 0
+-- Goes up when something happens, so that a timer that started before does nothing.
+local activity = 0
+-- Whether the model wrote a checkpoint, or was asked for one while the user was away, since the last prompt.
+local noted = false
+
+local function open(event)
+  states = event.records
+  activity = activity + 1
+end
 
 den.on("session_start", function(event)
+  interactive, provider, model = event.interactive, event.provider, event.model
   session_file = event.data_dir .. "/sessions/" .. event.session_id .. ".jsonl"
   open(event)
+  -- Not while loading: the compaction must work with a mistake in this setting too.
+  if idle_problem then error(idle_problem, 0) end
 end)
 den.on("branch", function(event)
   session_file = session_file:match("^(.*)/") .. "/" .. event.session_id .. ".jsonl"
@@ -58,17 +80,45 @@ den.tool({
       if type(input[field]) ~= "string" or not input[field]:find("%S") then error("checkpoint: " .. field .. " is required", 0) end
     end
     if input.next == nil then error("checkpoint: next is required", 0) end
+    noted = true
     return "The checkpoint is saved. Go on with your work."
   end,
 })
 
 den.on("before_reply", function(event)
+  activity = activity + 1
   compact_at = event.compact_at
   -- den knows no size of the context for some providers, and does not compact on its own then.
   if compact_at > 0 and #event.sent == 0 and event.used >= compact_at * ask_at then
     local percent = math.floor(event.used / compact_at * 100)
     return { message = ASK, label = ("checkpact asks for a checkpoint: %d %% of the compaction limit"):format(percent) }
   end
+end)
+
+---------------------------------------------------------------- the checkpoint while the user is away
+
+den.on("model", function(event) provider, model = event.provider, event.model end)
+den.on("meter", function(event) used = event.used end)
+
+den.on("prompt", function(event)
+  activity = activity + 1
+  noted = summary.is_idle_ask(event.text)
+end)
+
+den.on("stop", function(event)
+  local minutes = idle_times(provider, model)
+  if minutes == 0 or not interactive or event.error then return end
+  local idle_time, before, start = minutes * MINUTE, activity, den.now()
+  local from, with = provider, model
+  den.task(function()
+    den.sleep(idle_time)
+    if activity ~= before or noted or used < MIN_IDLE_TOKENS then return end
+    -- Another model has none of this in its cache.
+    if provider ~= from or model ~= with then return end
+    -- The timer stands still while the computer sleeps, but the cache does not.
+    if den.now() - start > idle_time + MAX_LATE then return end
+    den.prompt(summary.IDLE_ASK, { label = "checkpact asks for a checkpoint, because you are away" })
+  end)
 end)
 
 ---------------------------------------------------------------- the compaction

@@ -40,13 +40,21 @@ class Harness {
   final String tested;
   Harness._(this.root, this.tested);
 
-  /// A den with [extension] of this repository.
-  static Harness create(String extension) {
+  /// A den with [extension] of this repository. With [patch], a copy of it, whose `init.lua` is what [patch] returns.
+  static Harness create(String extension, {String Function(String source)? patch}) {
     final root = Directory.systemTemp.createTempSync('den_test_');
     addTearDown(() => deleteTemp(root));
     Directory('${root.path}/data').createSync();
     Directory('${root.path}/work').createSync();
-    return Harness._(root, '${Directory.current.path}/$extension');
+    final source = '${Directory.current.path}/$extension';
+    if (patch == null) return Harness._(root, source);
+    final copy = Directory('${root.path}/tested/$extension')..createSync(recursive: true);
+    for (final file in Directory(source).listSync().whereType<File>()) {
+      file.copySync('${copy.path}/${file.uri.pathSegments.last}');
+    }
+    final init = File('${copy.path}/init.lua');
+    init.writeAsStringSync(patch(init.readAsStringSync()));
+    return Harness._(root, copy.path);
   }
 
   String get dataDir => '${root.path}/data';

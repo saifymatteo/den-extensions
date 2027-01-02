@@ -50,7 +50,62 @@ List<String> _summaries(Harness h) => [
     if (e['type'] == 'compact') '${(e['data'] as Map)['summary']}',
 ];
 
+/// A session whose user is away after one prompt. A minute of checkpact takes 2 ms here, and its request may come
+/// [late] ms after its time. Returns the labels of the prompts that checkpact sent.
+Future<List<String>> _away({
+  String provider = 'openai',
+  int used = 50000,
+  bool interactive = true,
+  bool deaf = false,
+  int late = 100000,
+  Map<String, Object?> options = const {},
+}) async {
+  final h = Harness.create(
+    'checkpact',
+    patch: (source) {
+      const minute = 'local MINUTE = 60 * 1000', maxLate = 'local MAX_LATE = 5 * MINUTE';
+      expect(source, allOf(contains(minute), contains(maxLate)));
+      return source.replaceFirst(minute, 'local MINUTE = 2').replaceFirst(maxLate, 'local MAX_LATE = $late');
+    },
+  );
+  h.options(options);
+  final model = h.extension('model', '''
+    den.provider({ name = "$provider", context_window = 200000, stream = function(request, emit)
+      local last = request.messages[#request.messages].content[1]
+      emit({ type = "usage", input = $used, output = 1 })
+      if ${!deaf} and last.text and last.text:find("the user is away", 1, true) then
+        return emit({ type = "tool_call", id = "c", name = "checkpoint", input = { goal = "g", state = "s", next = {} } })
+      end
+      emit({ type = "text", text = "ok" })
+    end })
+  ''');
+  final core = await h.core(provider: provider, extensions: [model], interactive: interactive);
+  final labels = <String>[];
+  core.messages.listen((m) {
+    if (m['type'] == 'prompt' && m['from'] == 'checkpact') labels.add('${m['label']}');
+  });
+  expect(_errors(await prompt(core, 'Plan?')), isEmpty);
+  // Time for several requests, if there were more than one.
+  await Future<void>.delayed(const Duration(milliseconds: 1000));
+  return labels;
+}
+
 void main() {
+  test('asks for a checkpoint once when the user is away', () async {
+    final asked = ['checkpact asks for a checkpoint, because you are away'];
+    expect(await _away(), asked);
+    expect(await _away(deaf: true), asked);
+    expect(await _away(provider: 'mine', options: {'idle_ask': 'wrong, mine=30'}), asked);
+  });
+
+  test('does not ask when the user is away and a checkpoint is no gain', () async {
+    expect(await _away(provider: 'other'), isEmpty, reason: 'a provider that is not in the setting');
+    expect(await _away(used: 20000), isEmpty, reason: 'a small context');
+    expect(await _away(interactive: false), isEmpty, reason: 'den -p');
+    expect(await _away(late: -1000), isEmpty, reason: 'the cache is gone');
+    expect(await _away(options: {'idle_ask': 'openai=0'}), isEmpty, reason: 'turned off');
+  });
+
   test('a turn of many times the context ends, and each summary has the prompt and all decisions', () async {
     final h = Harness.create('checkpact');
     final core = await _start(h);
