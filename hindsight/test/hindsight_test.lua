@@ -26,3 +26,9 @@ end)
 test("the TUI says at the start that the server does not answer", { files = down, interactive = true }, function()
   test.wait(function() return status():find("server check failed", 1, true) end)
 end)
+
+test("without a config, /hindsight and its subcommands say so", function()
+  for _, args in ipairs({ "", "refresh", "refresh all" }) do
+    test.contains(test.command("hindsight", args), "Hindsight has no config")
+  end
+end)

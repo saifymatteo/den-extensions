@@ -1010,7 +1010,7 @@ void main() {
       });
       server.routes['$banks/broken/pages/tree'] = answer('down', status: 503);
       expect(await run('refresh'), contains('refresh stopped at broken: HTTP 503'));
-      expect(await run('refesh'), contains('use /hindsight, /hindsight refresh or /hindsight refresh all'));
+      expect(await run('refesh'), '/hindsight does not accept "refesh"; it accepts: refresh, refresh all');
       expect(posts(), isEmpty);
     });
   });

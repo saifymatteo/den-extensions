@@ -1,5 +1,10 @@
 # Changelog of `hindsight`
 
+## [1.2.0] - 2027-01-02
+
+- ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
+- After `/hindsight ` the popup shows `refresh` and `refresh all`, with what each does.
+
 ## [1.1.0] - 2026-12-30
 
 - ⚠ Needs a den with messages in `before_turn` ([ADR 0024](https://github.com/saifymatteo/den/blob/main/docs/adr/0024-stable-system-prompt.md)). An older den gives the model no memory. Update den first with `den update`.

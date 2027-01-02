@@ -42,7 +42,8 @@ local function load_place(dir)
     end
     if fields and fields.description then
       add({ name = fields.name or file_name, description = fields.description, tools = tool_names(fields.tools),
-        model = fields.model, level = levels[fields.thinking] and fields.thinking or nil, instructions = body })
+        model = fields.model, level = levels[fields.thinking] and fields.thinking or nil,
+        instructions = body:match("^%s*(.-)%s*$") })
     end
   end
 end
@@ -56,7 +57,7 @@ table.sort(agents, function(a, b) return a.name < b.name end)
 
 local session, interactive, data_dir
 local current = {} -- provider, model and level of this session
-local runs = {} -- each {agent, task, proc, started, state}, by number
+local runs = {} -- each {agent, task, proc, started, state, ended, report}, by number
 
 local function remember_model(event)
   current = { provider = event.provider, model = event.model, level = event.level }
@@ -69,13 +70,35 @@ local function running()
   return list
 end
 
+local function seconds(run) return ((run.ended or den.now()) - run.started) // 1000 end
+
+local looks = {
+  runs = { mark = "◆", color = "info", words = "runs for" },
+  done = { mark = "✓", color = "good", words = "reported after" },
+  failed = { mark = "✗", color = "bad", words = "failed after" },
+  stopped = { mark = "■", color = "dim", words = "stopped after" },
+}
+
+-- Such as "failed after 12 s".
+local function outcome(run) return string.format("%s %d s", looks[run.state].words, seconds(run)) end
+
+local function first_line(text) return text:match("^%s*([^\r\n]*)") end
+
+local function row_of(id, run)
+  local look = looks[run.state]
+  local row = { mark = look.mark, color = look.color, label = run.agent .. " " .. id .. ": " .. first_line(run.task) }
+  if run.state == "runs" then
+    row.since = run.started
+  else
+    row.values = { { text = outcome(run), color = look.color } }
+  end
+  return row
+end
+
 local function show_widget()
   local rows = {}
   for id, run in ipairs(runs) do
-    if run.state == "runs" then
-      rows[#rows + 1] = { mark = "◆", color = "info", since = run.started,
-        label = run.agent .. " " .. id .. ": " .. run.task:match("^%s*([^\r\n]*)") }
-    end
+    if run.state == "runs" then rows[#rows + 1] = row_of(id, run) end
   end
   den.ui.widget("runs", { title = "Subagents", count = #rows, summary = #rows == 1 and "1 agent" or #rows .. " agents",
     replaces = "agents", rows = rows })
@@ -92,9 +115,8 @@ local function show_running()
   show_widget()
   local list = running()
   den.ui.status("agents", #list > 0 and "◆ " .. table.concat(list, ", ") or nil, { color = "info" })
+  den.ui.list_changed("agents")
 end
-
-local function seconds(run) return ((run.ended or den.now()) - run.started) // 1000 end
 
 local function argv(agent, task)
   local args = { "--data-dir", data_dir, "--session-dir", join(data_dir, "sessions", "agents"), "--cwd", den.cwd(),
@@ -107,13 +129,16 @@ local function argv(agent, task)
   if provider then flag("--model", model) else flag("--model", agent.model or current.model) end
   flag("--level", agent.level or current.level)
   flag("--tools", agent.tools)
-  local prompt = agent.instructions ~= "" and agent.instructions .. "\n\n# Your task\n\n" .. task or task
+  flag("--parent", session)
+  -- The task comes first: /resume names a session by the first line of its prompt.
+  local prompt = task:match("^%s*(.*)$")
+  if agent.instructions ~= "" then prompt = prompt .. "\n\n# Your instructions\n\n" .. agent.instructions end
   -- The space keeps a task that starts with "/" from running as a command.
   flag("--print", (prompt:sub(1, 1) == "/" and " " or "") .. prompt)
   return args
 end
 
--- Runs `agent` to its end; returns its report and whether it failed.
+-- Waits for the end of `run` and keeps its report; returns whether it failed.
 local function finish(run)
   local out, err, exit = run.proc:collect()
   run.ended = den.now()
@@ -126,7 +151,8 @@ local function finish(run)
   if run.state == "failed" then
     report = report .. "\n[the agent failed, exit code " .. exit.exit .. "]\n" .. err:sub(-2000)
   end
-  return report, run.state == "failed"
+  run.report = report
+  return run.state == "failed"
 end
 
 local function stop(id)
@@ -179,31 +205,69 @@ den.tool({
     if type(input.task) ~= "string" or not input.task:match("%S") then error("delegate: task is required", 0) end
     local run, id = start(agent, input.task)
     if not interactive then
-      local report, failed = finish(run)
-      return { content = report, is_error = failed }
+      local failed = finish(run)
+      return { content = run.report, is_error = failed }
     end
     show_running()
     local owner = session
     den.task(function()
-      local report = finish(run)
+      finish(run)
       show_running()
       if run.state == "stopped" or owner ~= session then return end
-      local head = string.format("%s %d %s after %d s", run.agent, id,
-        run.state == "done" and "reported" or "failed", seconds(run))
-      den.prompt(head .. ". This is an automatic message.\n\n" .. report, { label = head })
+      local head = run.agent .. " " .. id .. " " .. outcome(run)
+      den.prompt(head .. ". This is an automatic message.\n\n" .. run.report, { label = head })
     end)
     return string.format("[%s started as run %d]", agent.name, id)
   end,
 })
 
-den.command("agents", function(args)
-  local id = args:match("^stop%s+(%d+)$")
-  if id then return stop(math.tointeger(tonumber(id))) end
-  local out = {}
-  for i, line in ipairs(lines) do out[i] = line end
-  for i, run in ipairs(runs) do
-    local task = run.task:match("^%s*([^\r\n]*)")
-    out[#out + 1] = string.format("run %d · %s · %s · %d s · %s", i, run.agent, run.state, seconds(run), task)
+---------------------------------------------------------------- /agents
+
+local function running_choices()
+  local choices = {}
+  for id, run in ipairs(runs) do
+    if run.state == "runs" then
+      choices[#choices + 1] = { value = id, description = run.agent .. ": " .. first_line(run.task) }
+    end
   end
-  return table.concat(out, "\n")
-end, { description = "[stop <number>] — List the subagents and their runs" })
+  return choices
+end
+
+-- What Enter shows for the row `id`: a run or an agent.
+local function page_of(id)
+  local agent = by_name[id:match("^agent:(.*)$")]
+  if agent then return agent.description end
+  local run = runs[math.tointeger(tonumber(id))]
+  local text = run.state == "runs" and run.task or run.report
+  return run.agent .. " " .. id .. " " .. outcome(run) .. "\n\n" .. (text or "")
+end
+
+local function stop_row(id)
+  local number = math.tointeger(tonumber(id))
+  local run = runs[number]
+  if not run then error("only a run can stop", 0) end
+  if run.state ~= "runs" then error(run.agent .. " " .. id .. " is over already", 0) end
+  stop(number)
+end
+
+den.command("agents", function()
+  local rows = {}
+  for id, run in ipairs(runs) do
+    local row = row_of(id, run)
+    row.id, row.group = id, "Runs"
+    rows[#rows + 1] = row
+  end
+  for _, agent in ipairs(agents) do
+    rows[#rows + 1] = { id = "agent:" .. agent.name, group = "Agents", label = agent.name .. ": " .. agent.description }
+  end
+  return { title = "agents", rows = rows, actions = {
+    { key = "enter", label = "show", run = page_of },
+    { key = "ctrl+x", label = "stop", run = stop_row },
+  } }
+end, {
+  description = "The subagents and their runs",
+  subcommands = {
+    { name = "stop", description = "Stop a run", run = function(id) return stop(math.tointeger(tonumber(id))) end,
+      argument = { name = "number", description = "The number of the run", required = true, choices = running_choices } },
+  },
+})
