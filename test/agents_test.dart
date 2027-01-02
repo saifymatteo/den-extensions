@@ -496,7 +496,9 @@ void main() {
 
   test('the option turns extensions off in the agents, but never this one', () async {
     final h = _harness()
-      ..options({'off': 'hindsight, agents, agent-messages'})
+      ..options({
+        'off': ['hindsight', 'agents', 'agent-messages'],
+      })
       ..script([
         _call('d1', {'agent': 'worker', 'task': 'x'}),
         {'text': 'Ok.'},

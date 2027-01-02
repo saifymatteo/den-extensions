@@ -1,5 +1,10 @@
 # Changelog of `agents`
 
+## [3.1.0] - 2027-01-02
+
+- ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
+- `/settings` shows a checklist of the extensions in subagents: `[x]` is on, and Enter turns one on or off. Before, you typed the names. den keeps your old choice.
+
 ## [3.0.0] - 2027-01-02
 
 - The widget shows the turn and the context of each subagent, such as `turn 12/50 · 34k`. The context turns orange from 50 % and red from 70 %. `/agents` still shows the tasks.
