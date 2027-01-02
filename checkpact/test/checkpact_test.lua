@@ -83,6 +83,18 @@ test("lists commits, and errors that no later success resolved", function()
   lacks(answer.summary, "- bash make: boom")
 end)
 
+test("after a checkpoint, lists only the steps and errors that came after it", function()
+  local answer = compact({
+    user("Go"),
+    call("Old step", "bash", { command = "make old" }), result("old error", true),
+    call("Noting", "checkpoint", checkpoint), result("Saved"),
+    call("New step", "bash", { command = "make new" }), result("new error", true),
+    user("More"), reply("Yes"),
+  }, true)
+  for _, part in ipairs({ "A green build", "you: New step", "- bash make new: new error" }) do test.contains(answer.summary, part) end
+  for _, part in ipairs({ "Old step", "make old", "old error" }) do lacks(answer.summary, part) end
+end)
+
 test("/compact after one turn has nothing to do", function()
   test.equal(compact({ user("Go"), reply("Done") }, true), nil)
 end)

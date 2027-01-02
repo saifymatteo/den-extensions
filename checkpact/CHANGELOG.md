@@ -1,5 +1,10 @@
 # Changelog of `checkpact`
 
+## [1.2.1] - 2027-01-02
+
+- The summary is shorter after a checkpoint: it lists only the steps and errors that came after it. The tool `recall` still finds the earlier ones.
+- The texts that ask the model for a checkpoint are shorter. The tool `checkpoint` no longer tells the model to go on with the work after `/checkpoint`.
+
 ## [1.2.0] - 2027-01-02
 
 - `/checkpoint` asks the model for a checkpoint at once. Use it when you stop and want to go on another day: `/resume` the session then, and type `/compact` before your next prompt.
