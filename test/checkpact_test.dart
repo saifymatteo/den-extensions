@@ -58,6 +58,7 @@ Future<List<String>> _away({
   bool interactive = true,
   bool deaf = false,
   int late = 100000,
+  bool compact = false,
   Map<String, Object?> options = const {},
 }) async {
   final h = Harness.create(
@@ -85,6 +86,14 @@ Future<List<String>> _away({
     if (m['type'] == 'prompt' && m['from'] == 'checkpact') labels.add('${m['label']}');
   });
   expect(_errors(await prompt(core, 'Plan?')), isEmpty);
+  if (compact) {
+    // The last turn stays, and is large enough to ask for a checkpoint.
+    expect(_errors(await prompt(core, 'word ' * 40000)), isEmpty);
+    final done = core.messages.firstWhere((m) => m['type'] == 'command_end');
+    core.send({'type': 'command', 'name': 'compact', 'args': ''});
+    await done;
+    expect(_summaries(h), hasLength(1));
+  }
   // Time for several requests, if there were more than one.
   await Future<void>.delayed(const Duration(milliseconds: 1000));
   return labels;
@@ -103,6 +112,7 @@ void main() {
     expect(await _away(used: 20000), isEmpty, reason: 'a small context');
     expect(await _away(interactive: false), isEmpty, reason: 'den -p');
     expect(await _away(late: -1000), isEmpty, reason: 'the cache is gone');
+    expect(await _away(compact: true), isEmpty, reason: 'the user typed /compact');
     expect(await _away(options: {'idle_ask': 'openai=0'}), isEmpty, reason: 'turned off');
   });
 

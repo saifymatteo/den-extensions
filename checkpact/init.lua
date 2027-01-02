@@ -142,6 +142,7 @@ local function cut_without_checkpoint(messages, prompt, limit)
 end
 
 den.on("before_compact", function(event)
+  activity = activity + 1
   local messages = event.messages
   local found = summary.landmarks(messages)
   local limit = compact_at or event.limit * 0.8
