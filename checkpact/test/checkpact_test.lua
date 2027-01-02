@@ -133,9 +133,8 @@ test("a checkpoint while the user is away keeps the reply that the user will ans
 end)
 
 test("reads the minutes for each provider and model", function()
-  local idle = require("idle")
-  local minutes, problem = idle.parse("claude-code=50, openai = 25,router=10, router/gpt=25, router/gpt-old=0")
-  test.equal(problem, nil)
+  local setting = { ["claude-code"] = 50, openai = 25, router = 10, ["router/gpt"] = 25, ["router/gpt-old"] = 0 }
+  local function minutes(provider, model) return require("idle").minutes(setting, provider, model) end
   test.equal(minutes("claude-code", nil), 50)
   test.equal(minutes("openai", "gpt-6"), 25)
   test.equal(minutes("openai-eu", "gpt-6"), 0)
@@ -143,11 +142,6 @@ test("reads the minutes for each provider and model", function()
   test.equal(minutes("router", "gpt-6"), 25)
   test.equal(minutes("router", "gpt-old-1"), 0)
   test.equal(minutes(nil, nil), 0)
-  test.equal(idle.parse("")("openai", "gpt-6"), 0)
-
-  minutes, problem = idle.parse("openai 25, claude-code=50")
-  test.contains(problem, '"openai 25"')
-  test.equal(minutes("claude-code", nil), 50)
 end)
 
 test("a checkpoint needs its fields", function()

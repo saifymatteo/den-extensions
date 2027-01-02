@@ -25,7 +25,8 @@ local MAX_LATE = 5 * MINUTE
 local MIN_IDLE_TOKENS = 30000
 
 local ask_at = den.setting("ask_at") / 100
-local idle_times, idle_problem = require("idle").parse(den.setting("idle_ask"))
+local idle = require("idle")
+local idle_ask = den.setting("idle_ask")
 local session_file
 -- What each compaction on this branch of the session knew, oldest first.
 local states = {}
@@ -47,8 +48,6 @@ den.on("session_start", function(event)
   interactive, provider, model = event.interactive, event.provider, event.model
   session_file = event.data_dir .. "/sessions/" .. event.session_id .. ".jsonl"
   open(event)
-  -- Not while loading: the compaction must work with a mistake in this setting too.
-  if idle_problem then error(idle_problem, 0) end
 end)
 den.on("branch", function(event)
   session_file = session_file:match("^(.*)/") .. "/" .. event.session_id .. ".jsonl"
@@ -110,7 +109,7 @@ den.on("prompt", function(event)
 end)
 
 den.on("stop", function(event)
-  local minutes = idle_times(provider, model)
+  local minutes = idle.minutes(idle_ask, provider, model)
   if minutes == 0 or not interactive or event.error then return end
   local idle_time, before, start = minutes * MINUTE, activity, den.now()
   local from, with = provider, model

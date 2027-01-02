@@ -1,5 +1,10 @@
 # Changelog of `checkpact`
 
+## [1.3.0] - 2027-01-02
+
+- ⚠ Needs a den newer than v0.5.0. Update den first with `den update`.
+- `/settings` shows a row with the minutes for each of your providers, so you see which one has none. Before, you typed `claude-code=50, openai=25`. For a router, add a name with the start of a model, such as `router/gpt`. den keeps your old minutes.
+
 ## [1.2.1] - 2027-01-02
 
 - The summary is shorter after a checkpoint: it lists only the steps and errors that came after it. The tool `recall` still finds the earlier ones.
