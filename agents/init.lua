@@ -23,7 +23,7 @@ local max_report = 50 * 1024
 local max_queued = 32
 
 local parallel, default_turns = den.setting("parallel"), den.setting("turns")
-local off = agent_files.names_in(den.setting("off"))
+local off = den.setting("off")
 -- $DEN_AGENTS_STALL_MS is for the tests: the setting counts in minutes.
 local stall_ms = tonumber(den.env("DEN_AGENTS_STALL_MS")) or den.setting("stall") * 60000
 

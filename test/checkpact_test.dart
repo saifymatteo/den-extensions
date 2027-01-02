@@ -104,7 +104,15 @@ void main() {
     final asked = ['checkpact asks for a checkpoint, because you are away'];
     expect(await _away(), asked);
     expect(await _away(deaf: true), asked);
-    expect(await _away(provider: 'mine', options: {'idle_ask': 'wrong, mine=30'}), asked);
+    expect(
+      await _away(
+        provider: 'mine',
+        options: {
+          'idle_ask': {'mine': 30},
+        },
+      ),
+      asked,
+    );
   });
 
   test('does not ask when the user is away and a checkpoint is no gain', () async {
@@ -113,7 +121,16 @@ void main() {
     expect(await _away(interactive: false), isEmpty, reason: 'den -p');
     expect(await _away(late: -1000), isEmpty, reason: 'the cache is gone');
     expect(await _away(compact: true), isEmpty, reason: 'the user typed /compact');
-    expect(await _away(options: {'idle_ask': 'openai=0'}), isEmpty, reason: 'turned off');
+    expect(
+      await _away(
+        options: {
+          'idle_ask': {'openai': 0},
+        },
+      ),
+      isEmpty,
+      reason: 'turned off',
+    );
+    expect(await _away(options: {'idle_ask': <String, int>{}}), isEmpty, reason: 'no number');
   });
 
   test('/checkpoint, and /compact in the resumed session, keep the work and the last reply to the user', () async {
