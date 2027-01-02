@@ -100,6 +100,44 @@ test("takes a text in place of a list", function()
   test.contains(answer.summary, "- Keep it")
 end)
 
+test("a checkpoint while the user is away keeps the reply that the user will answer", function()
+  local idle = require("summary").IDLE_ASK
+  local messages = {
+    user("Plan?"), reply("Shall I do A or B?"), user(idle), call("Noting", "checkpoint", checkpoint), result("Saved"), reply("Checkpoint saved."),
+  }
+  local function check(answer, keep)
+    test.equal(answer.keep, keep)
+    test.contains(answer.summary, "## Your reply before the current prompt\n\nShall I do A or B?")
+    test.contains(answer.summary, "A green build")
+    for _, part in ipairs({ "automatic message", "## The current prompt", "Noting" }) do lacks(answer.summary, part) end
+  end
+  local first = compact(messages, true)
+  check(first, 6)
+  -- The user goes on and compacts again: the reply to den is still not the one that counts.
+  check(compact({ user("Summary of the earlier conversation:\n\n" .. first.summary), messages[6], user("B"), reply("Done") }, true), 3)
+  -- The user goes on without /compact.
+  messages[7], messages[8] = user("B"), reply("Done")
+  check(compact(messages, true), 7)
+end)
+
+test("reads the minutes for each provider and model", function()
+  local idle = require("idle")
+  local minutes, problem = idle.parse("claude-code=50, openai = 25,router=10, router/gpt=25, router/gpt-old=0")
+  test.equal(problem, nil)
+  test.equal(minutes("claude-code", nil), 50)
+  test.equal(minutes("openai", "gpt-6"), 25)
+  test.equal(minutes("openai-eu", "gpt-6"), 0)
+  test.equal(minutes("router", "claude"), 10)
+  test.equal(minutes("router", "gpt-6"), 25)
+  test.equal(minutes("router", "gpt-old-1"), 0)
+  test.equal(minutes(nil, nil), 0)
+  test.equal(idle.parse("")("openai", "gpt-6"), 0)
+
+  minutes, problem = idle.parse("openai 25, claude-code=50")
+  test.contains(problem, '"openai 25"')
+  test.equal(minutes("claude-code", nil), 50)
+end)
+
 test("a checkpoint needs its fields", function()
   test.equal(test.tool("checkpoint", { goal = "g", state = " ", next = {} }).is_error, true)
   test.equal(test.tool("checkpoint", checkpoint).is_error, false)

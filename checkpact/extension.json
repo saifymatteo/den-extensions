@@ -1,8 +1,8 @@
 {
   "name": "checkpact",
   "description": "Compaction without a summary by the model: it starts from a checkpoint that the model writes, and the tool recall finds the rest",
-  "version": "1.0.0",
-  "capabilities": ["fs"],
+  "version": "1.1.0",
+  "capabilities": ["fs", "prompt"],
   "settings": {
     "ask_at": {
       "type": "number",
@@ -11,6 +11,12 @@
       "max": 99,
       "default": 90,
       "description": "Part of the limit \"Compact at\" of den at which the model is asked for a checkpoint"
+    },
+    "idle_ask": {
+      "type": "text",
+      "label": "Ask for a checkpoint when you are away (minutes)",
+      "default": "claude-code=50, openai=25",
+      "description": "<provider>=<minutes> or <provider>/<start of a model>=<minutes>. Stay a few minutes below the life of the cache. 0 is never, as for a provider that is not here"
     }
   }
 }
